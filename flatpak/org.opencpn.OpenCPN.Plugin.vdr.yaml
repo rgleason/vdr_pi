@@ -20,6 +20,9 @@ finish-args:
 modules:
     - name: VDR
       no-autogen: true
+      # The tarball target runs a nested make in the same directory. Running
+      # the outer one in parallel makes them overwrite each other's files.
+      no-parallel-make: true
       buildsystem: cmake
       config-opts:
           - -DCMAKE_INSTALL_PREFIX=/app/extensions/VDR/
