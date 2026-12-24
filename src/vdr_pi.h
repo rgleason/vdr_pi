@@ -116,6 +116,11 @@ public:
     if (m_record_play_mgr) m_record_play_mgr->OnToolbarToolCallback(id);
   }
 
+  /** Show preferences, invoked from the OpenCPN plugin manager. */
+  void ShowPreferencesDialog(wxWindow* parent) override {
+    if (m_record_play_mgr) m_record_play_mgr->ShowPreferencesDialog(parent);
+  }
+
   /** Update the plugin's color scheme .*/
   void SetColorScheme(PI_ColorScheme cs) override {
     if (m_vdr_control) m_vdr_control->SetColorScheme(cs);

@@ -25,8 +25,8 @@
 #define RECORDING_STORE_H_
 
 #include <functional>
-#include <initializer_list>
 
+#include <wx/arrstr.h>
 #include <wx/filefn.h>
 #include <wx/log.h>
 #include <wx/string.h>
@@ -35,7 +35,35 @@
 using CopyFileFunc = std::function<bool(const wxString&, const wxString&)>;
 
 /**
- * Copy temp_file to all destinations and remove it if any copy succeeded.
+ * Return the possible paths for a finished recording, most preferred first.
+ *
+ * @param dir Configured recording directory.
+ * @param default_dir Value of dir when user has not selected any directory.
+ * @param documents_dir Used if no directory is selected, and as a second
+ *        choice if the selected one turns out to not be writable.
+ */
+inline wxArrayString GetRecordingTargets(const wxString& dir,
+                                         const wxString& default_dir,
+                                         const wxString& documents_dir,
+                                         const wxString& filename) {
+  auto normalize = [](wxString d) {
+    while (d.length() > 1 && d.EndsWith("/")) d.RemoveLast();
+    return d;
+  };
+  const wxString selected = normalize(dir);
+  const wxString documents = normalize(documents_dir);
+  wxArrayString targets;
+  if (!selected.empty() && selected != normalize(default_dir) &&
+      selected != documents) {
+    targets.Add(selected + "/" + filename);
+  }
+  targets.Add(documents + "/" + filename);
+  return targets;
+}
+
+/**
+ * Copy temp_file to local_copy and to the first of targets which works. Remove
+ * temp_file if any copy succeeded.
  *
  * If all copies fail temp_file is instead renamed to fallback, so that it is
  * not overwritten by next recording. If also that fails it is left in place.
@@ -43,15 +71,23 @@ using CopyFileFunc = std::function<bool(const wxString&, const wxString&)>;
  * @return true if at least one copy succeeded.
  */
 inline bool StoreRecording(const wxString& temp_file,
-                           std::initializer_list<wxString> destinations,
+                           const wxString& local_copy,
+                           const wxArrayString& targets,
                            const wxString& fallback, const CopyFileFunc& copy) {
-  bool stored = false;
-  for (const auto& dest : destinations) {
-    if (copy(temp_file, dest)) {
+  auto try_copy = [&](const wxString& dest) {
+    bool ok = copy(temp_file, dest);
+    if (ok)
       wxLogMessage("VDR: recording saved to %s", dest);
-      stored = true;
-    } else {
+    else
       wxLogWarning("VDR: cannot copy recording to %s", dest);
+    return ok;
+  };
+
+  bool stored = try_copy(local_copy);
+  for (size_t i = 0; i < targets.GetCount(); i++) {
+    if (try_copy(targets[i])) {
+      stored = true;
+      break;
     }
   }
   if (stored) {

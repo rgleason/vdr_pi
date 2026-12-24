@@ -14,12 +14,17 @@
  *   You should have received a copy of the GNU General Public License     *
  *   along with this program; if not, see <https://www.gnu.org/licenses/>. *
  **************************************************************************/
+#include <algorithm>
 #include <cstdint>
 
 #include <wx/log.h>
 #include <wx/notebook.h>
 #include <wx/sizer.h>
 #include <wx/statbox.h>
+
+#ifndef __WXQT__
+#include <wx/display.h>
+#endif
 
 #include "vdr_pi_prefs.h"
 
@@ -51,9 +56,39 @@ VdrPrefsDialog::VdrPrefsDialog(
   if (font && font->IsOk()) SetFont(*font);
 
   CreateControls();
-  GetSizer()->Fit(this);
-  GetSizer()->SetSizeHints(this);
+
+  wxSize available = wxGetClientDisplayRect().GetSize();
+#ifndef __WXQT__
+  int display = parent ? wxDisplay::GetFromWindow(parent) : wxNOT_FOUND;
+  if (display != wxNOT_FOUND)
+    available = wxDisplay(display).GetClientArea().GetSize();
+#endif
+  FitTo(available);
   Centre();
+}
+
+void VdrPrefsDialog::FitTo(const wxSize& available) {
+  wxScrolledWindow* const tabs[] = {m_recording_tab, m_replay_tab};
+
+  // A scrolled window does not request space for its contents, do it here.
+  wxSize tab_size;
+  for (auto* tab : tabs) tab_size.IncTo(tab->GetSizer()->CalcMin());
+  auto apply = [&] {
+    for (auto* tab : tabs) {
+      tab->SetMinSize(tab_size);
+      tab->InvalidateBestSize();
+    }
+    SetMinSize(wxDefaultSize);
+    GetSizer()->SetSizeHints(this);
+  };
+  apply();
+
+  const wxSize excess = GetSize() - available;
+  if (excess.x > 0 || excess.y > 0) {
+    tab_size.x = std::max(tab_size.x - std::max(excess.x, 0), 1);
+    tab_size.y = std::max(tab_size.y - std::max(excess.y, 0), 1);
+    apply();
+  }
 }
 
 void VdrPrefsDialog::OnProtocolCheck(wxCommandEvent& event) {
@@ -86,11 +121,11 @@ void VdrPrefsDialog::CreateControls() {
   main_sizer->Add(notebook, 1, wxEXPAND | wxALL, 5);
 
   // Add tabs
-  wxPanel* recording_tab = CreateRecordingTab(notebook);
-  wxPanel* replay_tab = CreateReplayTab(notebook);
+  m_recording_tab = CreateRecordingTab(notebook);
+  m_replay_tab = CreateReplayTab(notebook);
 
-  notebook->AddPage(recording_tab, _("Recording"));
-  notebook->AddPage(replay_tab, _("Replay"));
+  notebook->AddPage(m_recording_tab, _("Recording"));
+  notebook->AddPage(m_replay_tab, _("Replay"));
 
   // Standard dialog buttons
   auto* button_sizer = new wxStdDialogButtonSizer();
@@ -102,14 +137,13 @@ void VdrPrefsDialog::CreateControls() {
   button_sizer->Realize();
   main_sizer->Add(button_sizer, 0, wxEXPAND | wxALL, 5);
 
-  main_sizer->SetSizeHints(this);
-
   // Set initial control states
   UpdateControlStates();
 }
 
-wxPanel* VdrPrefsDialog::CreateRecordingTab(wxWindow* parent) {
-  auto* panel = new wxPanel(parent);
+wxScrolledWindow* VdrPrefsDialog::CreateRecordingTab(wxWindow* parent) {
+  auto* panel = new wxScrolledWindow(parent);
+  panel->SetScrollRate(5, 5);
   auto* main_sizer = new wxBoxSizer(wxVERTICAL);
 
   // Protocol selection section
@@ -253,8 +287,9 @@ wxPanel* VdrPrefsDialog::CreateRecordingTab(wxWindow* parent) {
   return panel;
 }
 
-wxPanel* VdrPrefsDialog::CreateReplayTab(wxWindow* parent) {
-  auto* panel = new wxPanel(parent);
+wxScrolledWindow* VdrPrefsDialog::CreateReplayTab(wxWindow* parent) {
+  auto* panel = new wxScrolledWindow(parent);
+  panel->SetScrollRate(5, 5);
   auto* main_sizer = new wxBoxSizer(wxVERTICAL);
 
   // Add network panels for each protocol
@@ -356,7 +391,8 @@ void VdrPrefsDialog::OnDirSelect(wxCommandEvent& event) {
   int response = PlatformDirSelectorDialog(
       this, &dir_spec, _("Choose a directory"), m_recording_dir);
 
-  if (response == wxID_OK) {
+  // On Android the result might be empty although response is OK.
+  if (response == wxID_OK && !dir_spec.empty()) {
     m_recording_dir = dir_spec;
     m_dir_ctrl->SetValue(m_recording_dir);
   }

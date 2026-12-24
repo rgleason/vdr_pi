@@ -29,6 +29,7 @@
 #include <wx/event.h>
 #include <wx/panel.h>
 #include <wx/radiobut.h>
+#include <wx/scrolwin.h>
 #include <wx/spinctrl.h>
 #include <wx/string.h>
 #include <wx/textctrl.h>
@@ -129,10 +130,19 @@ private:
   void CreateControls();
 
   /** Create controls for recording settings tab */
-  wxPanel* CreateRecordingTab(wxWindow* parent);
+  wxScrolledWindow* CreateRecordingTab(wxWindow* parent);
 
   /** Create controls for replay settings tab */
-  wxPanel* CreateReplayTab(wxWindow* parent);
+  wxScrolledWindow* CreateReplayTab(wxWindow* parent);
+
+  /**
+   * Size dialog to show complete tabs if possible. If this does not fit in
+   * available make the tabs smaller, relying on their scrollbars.
+   */
+  void FitTo(const wxSize& available);
+
+  wxScrolledWindow* m_recording_tab;
+  wxScrolledWindow* m_replay_tab;
 
   // Recording tab controls
   wxRadioButton* m_nmea_radio;             //!< Raw NMEA format selection

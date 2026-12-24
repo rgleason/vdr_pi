@@ -723,7 +723,8 @@ private:
   void StoreTempRecording();
 
   wxString m_temp_outfile;
-  wxString m_final_outfile;
+  wxString m_outfile_name;         //!< File name without directory
+  wxArrayString m_outfile_targets;  //!< Full paths, most preferred first
 #endif
 };
 
