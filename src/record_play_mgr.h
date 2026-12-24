@@ -719,6 +719,9 @@ private:
   VdrControlGui* m_control_gui;
 
 #ifdef __ANDROID__
+  /** Move finished recording from temporary file to final locations. */
+  void StoreTempRecording();
+
   wxString m_temp_outfile;
   wxString m_final_outfile;
 #endif

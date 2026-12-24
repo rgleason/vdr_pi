@@ -39,9 +39,15 @@
 #include "icons.h"
 #include "ocpn_plugin.h"
 #include "record_play_mgr.h"
+#include "recording_store.h"
 #include "vdr_pi_control.h"
 #include "vdr_pi.h"
 #include "vdr_pi_prefs.h"
+
+#ifdef __ANDROID__
+// Provided by the OpenCPN main program, not part of the plugin API.
+bool AndroidSecureCopyFile(wxString in, wxString out);
+#endif
 
 wxDEFINE_EVENT(EVT_N2K, ObservedEvt);
 wxDEFINE_EVENT(EVT_SIGNALK, ObservedEvt);
@@ -109,9 +115,7 @@ void RecordPlayMgr::DeInit() {
     m_ostream.Close();
     m_recording = false;
 #ifdef __ANDROID__
-    bool AndroidSecureCopyFile(wxString in, wxString out);
-    AndroidSecureCopyFile(m_temp_outfile, m_final_outfile);
-    ::wxRemoveFile(m_temp_outfile);
+    StoreTempRecording();
 #endif
   }
 
@@ -1017,20 +1021,26 @@ void RecordPlayMgr::StopRecording(const wxString& reason) {
   m_recording = false;
 
 #ifdef __ANDROID__
-    bool AndroidSecureCopyFile(wxString in, wxString out);
-
-  // copy to "...files/VDR" directory, for local access
-  wxFileName fn = wxFileName(m_final_outfile);
-  wxString filename = fn.GetFullName();
-  wxString VDR_outfile = *GetpPrivateApplicationDataLocation();
-  VDR_outfile += wxString("/VDR/") + filename;
-  AndroidSecureCopyFile(m_temp_outfile, VDR_outfile);
-
-  // Copy to system area, e.g. ".../Documents"
-  AndroidSecureCopyFile(m_temp_outfile, m_final_outfile);
-  ::wxRemoveFile(m_temp_outfile);
+  StoreTempRecording();
 #endif
 }
+
+#ifdef __ANDROID__
+void RecordPlayMgr::StoreTempRecording() {
+  const wxString filename = wxFileName(m_final_outfile).GetFullName();
+  const wxString private_dir = *GetpPrivateApplicationDataLocation();
+
+  // Copy to "...files/VDR" directory for local access, and to system area,
+  // e.g. ".../Documents"
+  const wxString vdr_dir = private_dir + "/VDR";
+  if (!wxDirExists(vdr_dir)) wxMkdir(vdr_dir);
+  StoreRecording(m_temp_outfile, {vdr_dir + "/" + filename, m_final_outfile},
+                 private_dir + "/" + filename,
+                 [](const wxString& from, const wxString& to) {
+                   return AndroidSecureCopyFile(from, to);
+                 });
+}
+#endif
 
 void RecordPlayMgr::AdjustPlaybackBaseTime() {
   if (!m_first_timestamp.IsValid() || !m_current_timestamp.IsValid()) {
