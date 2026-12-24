@@ -1304,7 +1304,7 @@ void RecordPlayMgr::ShowPreferencesDialog(wxWindow* parent) {
                      m_auto_start_recording, m_use_speed_threshold,
                      m_speed_threshold, m_stop_delay, m_protocols);
 #ifdef __WXQT__  // Android
-  if (parent) {
+  if (parent && parent->GetParent()) {
     int xmax = parent->GetSize().GetWidth();
     int ymax = parent->GetParent()
                    ->GetSize()
