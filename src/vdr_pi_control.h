@@ -146,6 +146,12 @@ private:
 
   bool LoadFile(const wxString& current_file);
 
+  /** Compute button, icon and minimum text sizes for current display. */
+  void ComputeSizes();
+
+  /** Apply sizes from ComputeSizes() to existing controls. */
+  void ApplySizes();
+
   wxButton* m_load_btn;          //!< Button to load VDR file
   wxButton* m_settings_btn;      //!< Button to open settings dialog
   wxButton* m_play_pause_btn;    //!< Toggle button for play/pause
@@ -167,7 +173,8 @@ private:
   wxStaticText* m_network_status_lbl;   //!< Label showing network status.
   wxStaticText* m_playback_status_lbl;  //!< Label showing playback status.
 
-  int m_button_size;  //!< Size of SVG button icons.
+  int m_button_size;  //!< Size of buttons, physical pixels
+  int m_svg_size;     //!< Size of button SVG icons as handed to OpenCPN
 };
 
 #endif  // VDR_PI_CONTROL_H_
