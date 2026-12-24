@@ -47,6 +47,15 @@
 #ifdef __ANDROID__
 // Provided by the OpenCPN main program, not part of the plugin API.
 bool AndroidSecureCopyFile(wxString in, wxString out);
+
+// Recording directory setting when user has not selected any directory. The
+// OpenCPN directory chooser needs to start here to use its sandboxed variant.
+static const char* const kAndroidDefaultDir =
+    "/storage/emulated/0/Android/data/org.opencpn.opencpn/files";
+
+// Where recordings are stored unless user has selected a directory.
+static const char* const kAndroidDocumentsDir =
+    "/storage/emulated/0/Android/Documents";
 #endif
 
 wxDEFINE_EVENT(EVT_N2K, ObservedEvt);
@@ -846,8 +855,7 @@ bool RecordPlayMgr::LoadConfig() {
 
   // Default directory handling based on platform
 #ifdef __ANDROID__
-  wxString default_dir =
-      "/storage/emulated/0/Android/data/org.opencpn.opencpn/files";
+  wxString default_dir = kAndroidDefaultDir;
 #else
   wxString default_dir = *GetpPrivateApplicationDataLocation();
 #endif
@@ -972,10 +980,11 @@ void RecordPlayMgr::StartRecording() {
   m_temp_outfile = *GetpPrivateApplicationDataLocation();
   m_temp_outfile += wxString("/vdr_temp") +
                     (m_data_format == VdrDataFormat::kCsv ? ".csv" : ".txt");
-  m_final_outfile = "/storage/emulated/0/Android/Documents/" + filename;
+  m_outfile_name = filename;
+  m_outfile_targets = GetRecordingTargets(m_recording_dir, kAndroidDefaultDir,
+                                          kAndroidDocumentsDir, filename);
   fullpath = m_temp_outfile;
-#endif
-
+#else
   // Ensure directory exists
   if (!wxDirExists(m_recording_dir)) {
     if (!wxMkdir(m_recording_dir)) {
@@ -983,6 +992,7 @@ void RecordPlayMgr::StartRecording() {
       return;
     }
   }
+#endif
 
   if (!m_ostream.Open(fullpath, wxFile::write)) {
     wxLogError("Failed to create recording file: %s", fullpath);
@@ -1027,15 +1037,14 @@ void RecordPlayMgr::StopRecording(const wxString& reason) {
 
 #ifdef __ANDROID__
 void RecordPlayMgr::StoreTempRecording() {
-  const wxString filename = wxFileName(m_final_outfile).GetFullName();
   const wxString private_dir = *GetpPrivateApplicationDataLocation();
 
-  // Copy to "...files/VDR" directory for local access, and to system area,
-  // e.g. ".../Documents"
+  // Copy to "...files/VDR" directory for local access, and to the directory
+  // selected by user or, by default, the system ".../Documents"
   const wxString vdr_dir = private_dir + "/VDR";
   if (!wxDirExists(vdr_dir)) wxMkdir(vdr_dir);
-  StoreRecording(m_temp_outfile, {vdr_dir + "/" + filename, m_final_outfile},
-                 private_dir + "/" + filename,
+  StoreRecording(m_temp_outfile, vdr_dir + "/" + m_outfile_name,
+                 m_outfile_targets, private_dir + "/" + m_outfile_name,
                  [](const wxString& from, const wxString& to) {
                    return AndroidSecureCopyFile(from, to);
                  });
