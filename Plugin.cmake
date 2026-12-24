@@ -68,7 +68,13 @@ set(SRC
   src/dm_replay_mgr.cpp
 )
 
-set(PKG_API_LIB api-18)  #  A directory in libs/ e. g., api-18 or api-19
+#  A directory in opencpn-libs/ e. g., api-18 or api-19
+if (QT_ANDROID)
+  # The Android libraries in OCPNAndroidCommon only support up to API 1.18
+  set(PKG_API_LIB api-18)
+else ()
+  set(PKG_API_LIB api-19)
+endif ()
 
 # Minimum version which should be loaded. Ignored if api < 22.
 # Allows plugins using functions from 1.22+ API to be loaded by

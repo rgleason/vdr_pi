@@ -20,6 +20,9 @@
 #include "ocpn_plugin.h"
 
 // API 19 implementations
+opencpn_plugin_119::opencpn_plugin_119(void* ppimgr)
+    : opencpn_plugin_118(ppimgr) {}
+void opencpn_plugin_119::PreShutdownHook() {}
 
 // API 18 implementations
 opencpn_plugin_118::opencpn_plugin_118(void* ppimgr)

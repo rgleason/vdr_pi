@@ -47,11 +47,17 @@
 #include "record_play_mgr.h"
 #include "vdr_pi_control.h"
 
+#if API_VERSION_MINOR >= 19
+using PluginBase = opencpn_plugin_119;
+#else
+using PluginBase = opencpn_plugin_118;  // Android
+#endif
+
 /**
  *  Main plugin class handles the plugin API implementation and top level
  *  components life cycle.
  */
-class VdrPi : public opencpn_plugin_118 {
+class VdrPi : public PluginBase {
 public:
   /**
    * Constructor
