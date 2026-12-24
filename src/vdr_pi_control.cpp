@@ -16,11 +16,11 @@
  *   along with this program; if not, see <https://www.gnu.org/licenses/>. *
  **************************************************************************/
 
+#include <algorithm>
 #include <cstdint>
 
 #include <wx/bmpbuttn.h>
 #include <wx/colour.h>
-#include <wx/dcclient.h>
 #include <wx/display.h>
 #include <wx/gdicmn.h>
 #include <wx/sizer.h>
@@ -82,7 +82,21 @@ VdrControl::VdrControl(wxWindow* parent,
   GetGlobalColor("DILG1", &cl);
   wxWindow::SetBackgroundColour(cl);
 
+  // Use the font configured in OpenCPN; child controls inherit it.
+  const wxFont* font = GetOCPNScaledFont_PlugIn(_("Dialog"));
+  if (font && font->IsOk()) SetFont(*font);
+
   CreateControls();
+#if wxCHECK_VERSION(3, 1, 3)
+  Bind(wxEVT_DPI_CHANGED, [&](wxDPIChangedEvent& ev) {
+    ev.Skip();
+    // Run after wxWidgets has done its own rescaling of the controls.
+    CallAfter([&] {
+      ComputeSizes();
+      ApplySizes();
+    });
+  });
+#endif
 
   // Check if there's already a file loaded from config
   wxString current_file = m_record_play_mgr->GetInputFile();
@@ -96,27 +110,63 @@ VdrControl::VdrControl(wxWindow* parent,
   Bind(wxEVT_CLOSE_WINDOW, [](wxCloseEvent&) { std::cout << "Close\n"; });
 }
 
-void VdrControl::CreateControls() {
-  // Main vertical sizer
-  auto* main_sizer = new wxBoxSizer(wxVERTICAL);
-
-  // Ensure minimum button size of 7 mm for touch usability
-  double pixel_per_mm = wxGetDisplaySize().x / PlugInGetDisplaySizeMM();
+void VdrControl::ComputeSizes() {
+  // Ensure minimum button size of 7 mm for touch usability. The size in mm is
+  // for the monitor showing OpenCPN, which is not always the primary one.
+  int display_width = wxGetDisplaySize().x;
+#ifndef __WXQT__
+  if (wxWindow* canvas = GetOCPNCanvasWindow()) {
+    int display = wxDisplay::GetFromWindow(canvas);
+    if (display != wxNOT_FOUND)
+      display_width = wxDisplay(display).GetGeometry().GetWidth();
+  }
+#endif
+  double pixel_per_mm = display_width / PlugInGetDisplaySizeMM();
   m_button_size = static_cast<int>(7 * pixel_per_mm);
 #ifdef __WXQT__
   // A simple way to get touch-compatible tool size
   wxRect tb_rect = GetMasterToolbarRect();
   m_button_size = std::max(m_button_size, tb_rect.width / 2);
 #endif
-  wxSize buttonDimension(m_button_size, m_button_size);
-  int svg_size = static_cast<int>(m_button_size * OCPN_GetWinDIPScaleFactor());
+  // On Windows wxWidgets scales up plain bitmaps on high DPI displays. The
+  // factor, <= 1.0, compensates for this.
+  m_svg_size = static_cast<int>(m_button_size * OCPN_GetWinDIPScaleFactor());
+}
+
+void VdrControl::ApplySizes() {
+  const wxSize button_size(m_button_size, m_button_size);
+  m_load_btn->SetMinSize(button_size);
+  m_play_pause_btn->SetMinSize(button_size);
+  m_settings_btn->SetBitmapLabel(
+      GetBitmapFromSVGFile(g_svg_settings, m_svg_size, m_svg_size));
+  m_load_btn->SetBitmapLabel(
+      GetBitmapFromSVGFile(g_svg_file_open, m_svg_size, m_svg_size));
+
+  // Make room for the complete timestamp, but stay within the display.
+  int text_width =
+      GetTextExtent(_("Date and Time: ") + "0000-00-00 00:00:00 UTC").x;
+  int min_width = std::min(text_width + 2 * GetCharWidth(),
+                           wxGetDisplaySize().x * 9 / 10);
+  GetSizer()->SetMinSize(wxSize(min_width, -1));
+
+  UpdateControls();  // Sets the play/pause icon.
+  GetSizer()->Fit(this);
+}
+
+void VdrControl::CreateControls() {
+  // Main vertical sizer
+  auto* main_sizer = new wxBoxSizer(wxVERTICAL);
+
+  ComputeSizes();
+  const wxSize buttonDimension(m_button_size, m_button_size);
 
   // File information section
   auto* file_sizer = new wxBoxSizer(wxHORIZONTAL);
 
   // Settings button
   m_settings_btn = new wxBitmapButton(
-      this, wxID_ANY, GetBitmapFromSVGFile(g_svg_settings, svg_size, svg_size),
+      this, wxID_ANY,
+      GetBitmapFromSVGFile(g_svg_settings, m_svg_size, m_svg_size),
       wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
   m_settings_btn->SetToolTip(_("Settings"));
   m_settings_btn->Bind(wxEVT_BUTTON,
@@ -125,7 +175,8 @@ void VdrControl::CreateControls() {
 
   // Load button
   m_load_btn = new wxBitmapButton(
-      this, wxID_ANY, GetBitmapFromSVGFile(g_svg_file_open, svg_size, svg_size),
+      this, wxID_ANY,
+      GetBitmapFromSVGFile(g_svg_file_open, m_svg_size, m_svg_size),
       wxDefaultPosition, buttonDimension, wxBU_EXACTFIT);
   m_load_btn->SetToolTip(_("Load VDR File"));
   m_load_btn->Bind(wxEVT_BUTTON, [&](wxCommandEvent& ev) { OnLoadButton(ev); });
@@ -149,7 +200,7 @@ void VdrControl::CreateControls() {
 
   m_play_pause_btn = new wxBitmapButton(
       this, wxID_ANY,
-      GetBitmapFromSVGFile(g_svg_play_circle, svg_size, svg_size),
+      GetBitmapFromSVGFile(g_svg_play_circle, m_svg_size, m_svg_size),
       wxDefaultPosition, buttonDimension, wxBU_EXACTFIT);
   m_play_pause_btn->SetToolTip(m_play_btn_tooltip);
   m_play_pause_btn->Bind(wxEVT_BUTTON,
@@ -171,8 +222,7 @@ void VdrControl::CreateControls() {
   main_sizer->Add(control_sizer, 0, wxEXPAND | wxALL, 4);
 
   // Time label
-  m_time_label = new wxStaticText(this, wxID_ANY, _("Date and Time: --"),
-                                  wxDefaultPosition, wxSize(200, -1));
+  m_time_label = new wxStaticText(this, wxID_ANY, _("Date and Time: --"));
   main_sizer->Add(m_time_label, 0, wxEXPAND | wxALL, 4);
 
   // Speed control
@@ -218,16 +268,9 @@ void VdrControl::CreateControls() {
   main_sizer->Add(status_sizer, 0, wxEXPAND | wxALL, 5);
 
   SetSizer(main_sizer);
-  wxClientDC dc(m_time_label);
-  wxSize text_extent =
-      dc.GetTextExtent(_("Date and Time: YYYY-MM-DD HH:MM:SS"));
-  int min_width = std::min(300, text_extent.GetWidth() + 20);  // 20px padding
-  main_sizer->SetMinSize(wxSize(min_width, -1));
-  Layout();
-  main_sizer->Fit(this);
 
   // Initial state
-  UpdateControls();
+  ApplySizes();
   Hide();
 }
 
@@ -321,14 +364,14 @@ void VdrControl::UpdateControls() {
   // Update the play/pause/stop button appearance
   if (is_at_end) {
     m_play_pause_btn->SetBitmapLabel(
-        GetBitmapFromSVGFile(g_svg_stop_circle, m_button_size, m_button_size));
+        GetBitmapFromSVGFile(g_svg_stop_circle, m_svg_size, m_svg_size));
     m_play_pause_btn->SetToolTip(m_stop_btn_tooltip);
     m_progress_slider->SetValue(1000);
     UpdateFileStatus(_("End of file"));
   } else {
     m_play_pause_btn->SetBitmapLabel(GetBitmapFromSVGFile(
-        is_playing ? g_svg_pause_circle : g_svg_play_circle, m_button_size,
-        m_button_size));
+        is_playing ? g_svg_pause_circle : g_svg_play_circle, m_svg_size,
+        m_svg_size));
     m_play_pause_btn->SetToolTip(is_playing ? m_pause_btn_tooltip
                                             : m_play_btn_tooltip);
     if (m_record_play_mgr->IsError()) UpdateFileStatus(_("Error"));

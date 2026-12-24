@@ -28,9 +28,9 @@ const std::vector<wxString>& GetNMEASentences();
 
 // Base mock plugin class implementing all virtual functions with empty
 // implementations
-class mock_plugin_base : public opencpn_plugin_118 {
+class mock_plugin_base : public opencpn_plugin_119 {
 public:
-  mock_plugin_base(void* ppimgr) : opencpn_plugin_118(ppimgr) {}
+  mock_plugin_base(void* ppimgr) : opencpn_plugin_119(ppimgr) {}
 
   void SetDefaults() override {}
   bool RenderOverlay(wxMemoryDC* dc, PlugIn_ViewPort* vp) override {

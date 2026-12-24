@@ -29,7 +29,7 @@ set(OCPN_RELEASE_REPO
 # -------  Plugin setup --------
 #
 set(PKG_NAME vdr_pi)
-set(PKG_VERSION  1.4.02.0)
+set(PKG_VERSION  1.4.03.0)
 set(PKG_PRERELEASE "")  # Empty, or a tag like 'beta'
 
 set(DISPLAY_NAME VDR)    # Dialogs, installer artifacts, ...
@@ -63,11 +63,26 @@ set(SRC
   src/vdr_network.cpp
   src/record_play_mgr.h
   src/record_play_mgr.cpp
+  src/recording_store.h
   src/dm_replay_mgr.h
   src/dm_replay_mgr.cpp
 )
 
-set(PKG_API_LIB api-18)  #  A directory in libs/ e. g., api-18 or api-19
+#  A directory in opencpn-libs/ e. g., api-18 or api-19
+if (QT_ANDROID)
+  # The Android libraries in OCPNAndroidCommon only support up to API 1.18
+  set(PKG_API_LIB api-18)
+else ()
+  set(PKG_API_LIB api-19)
+endif ()
+
+# Minimum version which should be loaded. Ignored if api < 22.
+# Allows plugins using functions from 1.22+ API to be loaded by
+# hosts only supporting 1.21; plugins then needs to check if host
+# supports 1.22+ before using such functions.
+# If undefined, plugin will only be loaded by host supporting the
+# included api.
+## set(MIN_API_VERSION 1.21)
 
 macro(add_plugin_libraries)
   add_subdirectory(${CMAKE_SOURCE_DIR}/libs/fast-cpp-csv-parser)

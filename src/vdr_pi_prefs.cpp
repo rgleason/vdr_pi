@@ -46,6 +46,10 @@ VdrPrefsDialog::VdrPrefsDialog(
       m_speed_threshold(speed_threshold),
       m_stop_delay(stop_delay),
       m_protocols(protocols) {
+  // Use the font configured in OpenCPN; child controls inherit it.
+  const wxFont* font = GetOCPNScaledFont_PlugIn(_("Dialog"));
+  if (font && font->IsOk()) SetFont(*font);
+
   CreateControls();
   GetSizer()->Fit(this);
   GetSizer()->SetSizeHints(this);

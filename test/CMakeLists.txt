@@ -24,6 +24,7 @@ set(SRC
     time_tests.cpp
     plugin_tests.cpp
     record_tests.cpp
+    recording_store_tests.cpp
     mock_plugin_api.cpp
     mock_plugin_impl.cpp
     ${CMAKE_SOURCE_DIR}/src/vdr_pi_time.cpp
@@ -63,6 +64,7 @@ target_link_libraries(vdr_tests
         ${wxWidgets_LIBRARIES}
         ocpn::api
         csv-parser::csv-parser
+        ocpn::filesystem
 )
 
 # Set optimization level for debug builds
