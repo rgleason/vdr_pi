@@ -1,3 +1,29 @@
+3.5.1 Oct 21, 2026
+* Remove outdated bullseye and Linux armhf builds
+  https://github.com/OpenCPN/OpenCPN/discussions/4701
+* Add new Flatpak build using runtime 26.08
+* Drop Macos legacy builds, using universal packages only - #645
+* Add CLion support - #634
+* Add support for https://pre-commit.com - #629
+* Add support for dynamic API level - #632
+* Fix long standing flatpak bug causing occasional FTBFS - #519
+* Fix MacOS Universal build problem with newer compiler and system SDK
+* And the usual sleeve of bugfixes and minor enhancements
+
+3.4.6 May 16, 2026
+* Fix update-templates problem in 3.4.5 - #651
+
+3.4.5 Mar 06, 2026
+* Stick to poedit version 2.4.6 - #642
+
+3.4.4 Feb 06, 2026
+* Add new Flatpak build using runtime 25.08 for OpenCPN 5.14 - #631
+* update-templates: bugfixes and clean up - #637
+* Use segment 13 from APB sentence - #639
+
+3.4.3 Dec 28, 2025
+* update-templates: syntax bugfix
+
 3.4.2 Nov 13, 2025
 * .circleci/config: Formatting bugfix
 
