@@ -29,7 +29,12 @@
 #include "vdr_pi_prefs.h"
 
 #include "ocpn_plugin.h"
+#include "title_row.h"
 #include "vdr_pi_prefs_net.h"
+
+// Android screens are small, use a more compact layout there.
+static const int kBorder = kOwnTitleRow ? 2 : 5;
+static const int kPairLayout = kOwnTitleRow ? wxHORIZONTAL : wxVERTICAL;
 
 static const int kInternalRadioId = wxWindow::NewControlId();
 static const int kLoopbackRadioId = wxWindow::NewControlId();
@@ -56,6 +61,9 @@ VdrPrefsDialog::VdrPrefsDialog(
   if (font && font->IsOk()) SetFont(*font);
 
   CreateControls();
+  SetTouchIndicators(this);
+  if (kOwnTitleRow) SetTouchSizes(this, GetRowHeight(this));
+  SetTouchScrollBars(this);
 
   wxSize available = wxGetClientDisplayRect().GetSize();
 #ifndef __WXQT__
@@ -63,6 +71,9 @@ VdrPrefsDialog::VdrPrefsDialog(
   if (display != wxNOT_FOUND)
     available = wxDisplay(display).GetClientArea().GetSize();
 #endif
+  // Leave some space so that all of the dialog, including the grip used to
+  // resize, is visible also when a part of the display is covered.
+  if (kOwnTitleRow) available.y = available.y * 85 / 100;
   FitTo(available);
   Centre();
 }
@@ -88,6 +99,30 @@ void VdrPrefsDialog::FitTo(const wxSize& available) {
     tab_size.x = std::max(tab_size.x - std::max(excess.x, 0), 1);
     tab_size.y = std::max(tab_size.y - std::max(excess.y, 0), 1);
     apply();
+  }
+
+  // Let user make the dialog smaller than this, the tabs can scroll.
+  wxSize min_size(40 * GetCharWidth(), 15 * GetCharHeight());
+  min_size.DecTo(GetSize());
+  SetMinSize(min_size);
+}
+
+void VdrPrefsDialog::SetTouchSizes(wxWindow* window, int height) {
+  for (wxWindow* child : window->GetChildren()) {
+    if (dynamic_cast<TitleRow*>(child)) continue;
+    if (dynamic_cast<wxCheckBox*>(child) ||
+        dynamic_cast<wxRadioButton*>(child)) {
+      child->InvalidateBestSize();
+      child->SetMinSize(
+          wxSize(child->GetMinSize().x, GetIndicatorSize(this) + 2));
+    } else if (dynamic_cast<wxButton*>(child) ||
+               dynamic_cast<wxSpinCtrl*>(child) ||
+               dynamic_cast<wxSpinCtrlDouble*>(child)) {
+      child->InvalidateBestSize();
+      child->SetMinSize(wxSize(child->GetMinSize().x, height));
+    } else {
+      SetTouchSizes(child, height);
+    }
   }
 }
 
@@ -115,6 +150,10 @@ void VdrPrefsDialog::CreateControls() {
   auto* main_sizer = new wxBoxSizer(wxVERTICAL);
   SetSizer(main_sizer);
 
+  const WindowFrame frame = DialogFrame(this);
+  if (kOwnTitleRow)
+    main_sizer->Add(new TitleRow(this, GetTitle(), frame), 0, wxEXPAND);
+
   // Create notebook for tabs
   wxNotebook* notebook;
   notebook = new wxNotebook(this, wxID_ANY);
@@ -135,7 +174,15 @@ void VdrPrefsDialog::CreateControls() {
   button_sizer->AddButton(ok_button);
   button_sizer->AddButton(new wxButton(this, wxID_CANCEL));
   button_sizer->Realize();
-  main_sizer->Add(button_sizer, 0, wxEXPAND | wxALL, 5);
+  if (kOwnTitleRow) {
+    const int size = GetIconSize(this);
+    auto* bottom_sizer = new wxBoxSizer(wxHORIZONTAL);
+    bottom_sizer->Add(button_sizer, 1, wxALIGN_CENTER_VERTICAL);
+    bottom_sizer->Add(new ResizeGrip(this, wxSize(6 * size, 5 * size), frame));
+    main_sizer->Add(bottom_sizer, 0, wxEXPAND);
+  } else {
+    main_sizer->Add(button_sizer, 0, wxEXPAND | wxALL, 5);
+  }
 
   // Set initial control states
   UpdateControlStates();
@@ -149,42 +196,45 @@ wxScrolledWindow* VdrPrefsDialog::CreateRecordingTab(wxWindow* parent) {
   // Protocol selection section
   auto* protocol_box =
       new wxStaticBox(panel, wxID_ANY, _("Recording Protocols"));
-  auto* protocol_sizer = new wxStaticBoxSizer(protocol_box, wxVERTICAL);
+  auto* protocol_sizer = new wxStaticBoxSizer(protocol_box, kPairLayout);
 
   m_nmea0183_check = new wxCheckBox(panel, wxID_ANY, _("NMEA 0183"));
   m_nmea0183_check->SetValue(m_protocols.nmea0183);
   m_nmea0183_check->Bind(wxEVT_CHECKBOX,
                          [&](wxCommandEvent ev) { OnProtocolCheck(ev); });
 
-  protocol_sizer->Add(m_nmea0183_check, 0, wxALL, 5);
+  protocol_sizer->Add(m_nmea0183_check, 0, wxALL, kBorder);
 
   m_nmea2000_check = new wxCheckBox(panel, wxID_ANY, _("NMEA 2000"));
   m_nmea2000_check->SetValue(m_protocols.nmea2000);
   m_nmea2000_check->Bind(wxEVT_CHECKBOX,
                          [&](wxCommandEvent ev) { OnProtocolCheck(ev); });
-  protocol_sizer->Add(m_nmea2000_check, 0, wxALL, 5);
+  protocol_sizer->Add(m_nmea2000_check, 0, wxALL, kBorder);
 
 #if 0
   m_signalKCheck = new wxCheckBox(panel, kSignalkCheckId, _("Signal K"));
   m_signalKCheck->SetValue(m_protocols.signalK);
-  protocol_sizer->Add(m_signalKCheck, 0, wxALL, 5);
+  protocol_sizer->Add(m_signalKCheck, 0, wxALL, kBorder);
 #endif
 
-  main_sizer->Add(protocol_sizer, 0, wxEXPAND | wxALL, 5);
+  // On Android, these two boxes are placed side by side.
+  auto* top_sizer = new wxBoxSizer(kPairLayout);
+  top_sizer->Add(protocol_sizer, 0, wxEXPAND | wxALL, kBorder);
 
   // Add format choice
   auto* format_box = new wxStaticBox(panel, wxID_ANY, _("Recording Format"));
-  auto* format_sizer = new wxStaticBoxSizer(format_box, wxVERTICAL);
+  auto* format_sizer = new wxStaticBoxSizer(format_box, kPairLayout);
 
   m_nmea_radio =
       new wxRadioButton(panel, wxID_ANY, _("Raw NMEA"), wxDefaultPosition,
                         wxDefaultSize, wxRB_GROUP);
   m_csv_radio = new wxRadioButton(panel, wxID_ANY, _("CSV with timestamps"));
 
-  format_sizer->Add(m_nmea_radio, 0, wxALL, 5);
-  format_sizer->Add(m_csv_radio, 0, wxALL, 5);
+  format_sizer->Add(m_nmea_radio, 0, wxALL, kBorder);
+  format_sizer->Add(m_csv_radio, 0, wxALL, kBorder);
 
-  main_sizer->Add(format_sizer, 0, wxEXPAND | wxALL, 5);
+  top_sizer->Add(format_sizer, kOwnTitleRow ? 1 : 0, wxEXPAND | wxALL, kBorder);
+  main_sizer->Add(top_sizer, 0, wxEXPAND);
 
   // Add recording directory controls
   auto* dir_box = new wxStaticBox(panel, wxID_ANY, _("Recording Directory"));
@@ -199,7 +249,7 @@ wxScrolledWindow* VdrPrefsDialog::CreateRecordingTab(wxWindow* parent) {
   dir_sizer->Add(m_dir_ctrl, 1, wxALL | wxEXPAND, 5);
   dir_sizer->Add(m_dir_button, 0, wxALL | wxEXPAND, 5);
 
-  main_sizer->Add(dir_sizer, 0, wxEXPAND | wxALL, 5);
+  main_sizer->Add(dir_sizer, 0, wxEXPAND | wxALL, kBorder);
 
   // Select current format
   switch (m_format) {
@@ -214,7 +264,7 @@ wxScrolledWindow* VdrPrefsDialog::CreateRecordingTab(wxWindow* parent) {
 
   // File management section.
   auto* log_box = new wxStaticBox(panel, wxID_ANY, _("VDR File Management"));
-  auto* log_sizer = new wxStaticBoxSizer(log_box, wxVERTICAL);
+  auto* log_sizer = new wxStaticBoxSizer(log_box, kPairLayout);
 
   m_log_rotate_check =
       new wxCheckBox(panel, wxID_ANY, _("Create new VDR file every:"));
@@ -231,10 +281,10 @@ wxScrolledWindow* VdrPrefsDialog::CreateRecordingTab(wxWindow* parent) {
   interval_sizer->Add(new wxStaticText(panel, wxID_ANY, _("hours")), 0,
                       wxALIGN_CENTER_VERTICAL);
 
-  log_sizer->Add(m_log_rotate_check, 0, wxALL, 5);
-  log_sizer->Add(interval_sizer, 0, wxLEFT | wxRIGHT | wxBOTTOM, 5);
+  log_sizer->Add(m_log_rotate_check, 0, wxALL, kBorder);
+  log_sizer->Add(interval_sizer, 0, wxLEFT | wxRIGHT | wxBOTTOM, kBorder);
 
-  main_sizer->Add(log_sizer, 0, wxEXPAND | wxALL, 5);
+  main_sizer->Add(log_sizer, 0, wxEXPAND | wxALL, kBorder);
 
   // Auto-recording section
   auto* auto_box = new wxStaticBox(panel, wxID_ANY, _("Automatic Recording"));
@@ -247,7 +297,7 @@ wxScrolledWindow* VdrPrefsDialog::CreateRecordingTab(wxWindow* parent) {
   m_auto_start_recording_check_->Bind(
       wxEVT_CHECKBOX, [&](wxCommandEvent ev) { OnAutoRecordCheck(ev); });
 
-  auto_sizer->Add(m_auto_start_recording_check_, 0, wxALL, 5);
+  auto_sizer->Add(m_auto_start_recording_check_, 0, wxALL, kBorder);
 
   // Speed threshold option
   auto* speed_sizer = new wxBoxSizer(wxHORIZONTAL);
@@ -266,7 +316,7 @@ wxScrolledWindow* VdrPrefsDialog::CreateRecordingTab(wxWindow* parent) {
                    5);
   speed_sizer->Add(new wxStaticText(panel, wxID_ANY, _("knots")), 0,
                    wxALIGN_CENTER_VERTICAL);
-  auto_sizer->Add(speed_sizer, 0, wxLEFT | wxRIGHT | wxBOTTOM, 5);
+  auto_sizer->Add(speed_sizer, 0, wxLEFT | wxRIGHT | wxBOTTOM, kBorder);
 
   // Pause delay control
   auto* delay_sizer = new wxBoxSizer(wxHORIZONTAL);
@@ -280,8 +330,8 @@ wxScrolledWindow* VdrPrefsDialog::CreateRecordingTab(wxWindow* parent) {
   delay_sizer->Add(
       new wxStaticText(panel, wxID_ANY, _("minutes below speed threshold")), 0,
       wxALIGN_CENTER_VERTICAL);
-  auto_sizer->Add(delay_sizer, 0, wxLEFT | wxRIGHT | wxBOTTOM, 5);
-  main_sizer->Add(auto_sizer, 0, wxEXPAND | wxALL, 5);
+  auto_sizer->Add(delay_sizer, 0, wxLEFT | wxRIGHT | wxBOTTOM, kBorder);
+  main_sizer->Add(auto_sizer, 0, wxEXPAND | wxALL, kBorder);
 
   panel->SetSizer(main_sizer);
   return panel;
@@ -323,29 +373,29 @@ wxScrolledWindow* VdrPrefsDialog::CreateReplayTab(wxWindow* parent) {
     OnNMEA0183ReplayModeChanged(ev);
   });
 
-  nmea0183_sizer->Add(m_nmea0183_internal_radio, 0, wxALL, 5);
-  nmea0183_sizer->Add(m_nmea0183_network_radio, 0, wxALL, 5);
-  nmea0183_sizer->Add(m_nmea0183_loopback_radio, 0, wxALL, 5);
-  main_sizer->Add(nmea0183_sizer, 0, wxEXPAND | wxALL, 5);
+  nmea0183_sizer->Add(m_nmea0183_internal_radio, 0, wxALL, kBorder);
+  nmea0183_sizer->Add(m_nmea0183_network_radio, 0, wxALL, kBorder);
+  nmea0183_sizer->Add(m_nmea0183_loopback_radio, 0, wxALL, kBorder);
+  main_sizer->Add(nmea0183_sizer, 0, wxEXPAND | wxALL, kBorder);
 
   // Network settings
 
   // Add network panels for each protocol
   m_nmea0183_net_panel = new ConnectionSettingsPanel(panel, _("NMEA 0183"),
                                                      m_protocols.nmea0183Net);
-  main_sizer->Add(m_nmea0183_net_panel, 0, wxEXPAND | wxALL, 5);
+  main_sizer->Add(m_nmea0183_net_panel, 0, wxEXPAND | wxALL, kBorder);
   // Enable/disable NMEA 0183 network panel based on replay mode
   m_nmea0183_net_panel->Enable(m_protocols.replay_mode == ReplayMode::kNetwork);
   m_nmea2000_net_panel =
       new ConnectionSettingsPanel(panel, _("NMEA 2000"), m_protocols.n2kNet);
   m_nmea2000_net_panel->Enable(m_protocols.replay_mode !=
                                ReplayMode::kLoopback);
-  main_sizer->Add(m_nmea2000_net_panel, 0, wxEXPAND | wxALL, 5);
+  main_sizer->Add(m_nmea2000_net_panel, 0, wxEXPAND | wxALL, kBorder);
 
 #if 0  // Signal K support disabled for now
   m_signalKNetPanel = new ConnectionSettingsPanel(panel, _("Signal K"),
                                               m_protocols.signalkNet);
-  main_sizer->Add(m_signalKNetPanel, 0, wxEXPAND | wxALL, 5);
+  main_sizer->Add(m_signalKNetPanel, 0, wxEXPAND | wxALL, kBorder);
 #endif
 
   panel->SetSizer(main_sizer);

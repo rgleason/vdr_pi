@@ -63,7 +63,13 @@ set(SRC
   src/vdr_network.cpp
   src/record_play_mgr.h
   src/record_play_mgr.cpp
+  src/file_list_dialog.h
+  src/file_list_dialog.cpp
+  src/playback_files.h
   src/recording_store.h
+  src/title_row.h
+  src/title_row.cpp
+  src/touch_size.h
   src/dm_replay_mgr.h
   src/dm_replay_mgr.cpp
 )

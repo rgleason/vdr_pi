@@ -26,12 +26,8 @@
 
 #include "commons.h"
 #include "icons.h"
+#include "title_row.h"
 #include "ocpn_plugin.h"
-
-const char* const kLongDescription = _(R"(Voyage Data Recorder
-Supports NMEA input data save and replay. From OpenCPN
-version 5.14 also supports replaying log files created
-by the core's Data Monitor)");
 
 // class factories, used to create and destroy instances of the PlugIn
 extern "C" DECL_EXP opencpn_plugin* create_pi(void* ppimgr) {
@@ -87,12 +83,26 @@ int VdrPi::Init() {
   m_auimgr->Update();
   m_record_play_mgr->SetControlGui(m_vdr_control);
   m_record_play_mgr->Init();
+  m_auimgr->Bind(wxEVT_AUI_PANE_CLOSE, &VdrPi::OnPaneClose, this);
 
   return (WANTS_TOOLBAR_CALLBACK | INSTALLS_TOOLBAR_TOOL | WANTS_CONFIG |
           WANTS_NMEA_SENTENCES | WANTS_AIS_SENTENCES | WANTS_PREFERENCES);
 }
 
+void VdrPi::OnPaneClose(wxAuiManagerEvent& event) {
+  event.Skip();
+  if (!event.GetPane() || event.GetPane()->name != kControlWinName) return;
+  // The window is still open here.
+  if (m_vdr_control) {
+    m_vdr_control->CallAfter([mgr = m_record_play_mgr] {
+      if (mgr) mgr->SetToolbarToolStatus();
+    });
+  }
+}
+
 bool VdrPi::DeInit() {
+  if (m_auimgr)
+    m_auimgr->Unbind(wxEVT_AUI_PANE_CLOSE, &VdrPi::OnPaneClose, this);
   if (m_vdr_control) {
     m_auimgr->DetachPane(m_vdr_control);
     m_vdr_control->Close();
@@ -116,7 +126,7 @@ void VdrPi::DestroyControl() {
 
 void VdrPi::SetupControl() {
   wxPoint position = wxPoint(100, 100);
-  //  Dialog will be fixed position on Android, so position carefully
+  //  Initial position on Android, next to the toolbar.
 #ifdef __ANDROID__
   wxRect tbRect = GetMasterToolbarRect();
   position.y = 0;
@@ -129,7 +139,7 @@ void VdrPi::SetupControl() {
                            .Float()
                            .FloatingPosition(position)
                            .Dockable(false)
-                           .Fixed()
+                           .Resizable(kOwnTitleRow)
                            .CloseButton(true)
                            .Show(true);
   m_auimgr->AddPane(m_vdr_control, pane);
@@ -161,6 +171,11 @@ wxBitmap* VdrPi::GetPlugInBitmap() { return &m_panel_bitmap; }
 
 wxString VdrPi::GetCommonName() { return _("VDR"); }
 
-wxString VdrPi::GetShortDescription() { return _("Voyage Data RecorderN"); }
+wxString VdrPi::GetShortDescription() { return _("Voyage Data Recorder"); }
 
-wxString VdrPi::GetLongDescription() { return kLongDescription; }
+wxString VdrPi::GetLongDescription() {
+  return _(R"(Voyage Data Recorder
+Supports NMEA input data save and replay. From OpenCPN
+version 5.14 also supports replaying log files created
+by the core's Data Monitor)");
+}

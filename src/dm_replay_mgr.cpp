@@ -36,11 +36,14 @@ using namespace std::chrono_literals;
 
 static constexpr auto kEpoch = ReplayTimepoint{};  ///< 1/1 1970
 
-static const char* const kNoDriverMessage =
-    _(R"(I cannot find any loopback driver and is thus unable
+/** Translated message, UTF-8 encoded. */
+static std::string NoDriverMessage() {
+  const wxString msg = _(R"(I cannot find any loopback driver and is thus unable
 to replay VDR data. The probable cause is that OpenCPN
 is older than 5.14 -- such versions cannot be used to
 replay VDR data.)");
+  return msg.ToUTF8().data();
+}
 
 /** Return true if dh refers to a loopback driver */
 static bool IsLoopbackDriver(const DriverHandle& dh) {
@@ -135,14 +138,15 @@ DataMonitorReplayMgr::DataMonitorReplayMgr(
                              "msg_type", "source", "raw_data");
   } catch (io::error::base& e) {
     m_state = State::kError;
-    std::string s(_("CSV header parse error: ").ToStdString() + e.what());
+    std::string s(_("CSV header parse error: ").ToUTF8().data());
+    s += e.what();
     m_vdr_message(VdrMsgType::kInfo, s);
     return;
   }
   m_loopback_drivers = GetLoopbackDriver();
   m_state = m_loopback_drivers.empty() ? State::kNoDriver : State::kIdle;
   if (m_state == State::kNoDriver)
-    m_vdr_message(VdrMsgType::kInfo, kNoDriverMessage);
+    m_vdr_message(VdrMsgType::kInfo, NoDriverMessage());
 }
 
 DataMonitorReplayMgr::~DataMonitorReplayMgr() = default;

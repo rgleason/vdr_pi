@@ -141,6 +141,9 @@ private:
    */
   void FitTo(const wxSize& available);
 
+  /** Make buttons, checkboxes etc. in window high enough for a finger. */
+  void SetTouchSizes(wxWindow* window, int height);
+
   wxScrolledWindow* m_recording_tab;
   wxScrolledWindow* m_replay_tab;
 

@@ -109,7 +109,7 @@ used to replay VDR data or customize the preferences.
 
 image::vdr-control.png[]
 
-* You can control the speed with the upper slider. Far left is slow,
+* You can control the speed with the lower slider. Far left is slow,
 natural speed, while moving the slider to the far right equals fast
 forwarding. Please note that the setting under options/ships/calculate
 SOG will impact which SOG values are shown when playing fast forwarding.
@@ -117,7 +117,21 @@ SOG will impact which SOG values are shown when playing fast forwarding.
  - 100x is 100 times faster than the recording rate.
  - As replay speed gets higher, OpenCPN may not be able to keep up consuming sentences, which depends on the computer CPU, memory, whether other programs are running, how CPN is configured, what charts are displayed, the zoom level, etc. The VDR plugin ensures that the queue does not grow indefinitely by maintaining a max queue size.
 This makes it possible to replay at high speed to get a quick overview.
-* The lower part of the dialog shows the progress.
+* The upper slider shows the progress. Drag it to replay from another position.
+* The button beside it starts and pauses the replay. After a pause the replay
+continues from the same position. At the end of the file the button
+shows a stop icon, press it to replay from the beginning.
+* The Play button in the toolbar stays highlighted while the dialog is open.
+* On Android, move the dialogs by dragging the title, and resize them by
+dragging the triangle in the lower right corner. The X in the upper right
+corner closes the dialog. Closing the replay dialog pauses the playback,
+closing the preferences discards the changes.
+* On Android, the folder button shows a list of the files in the `VDR` folder
+in the OpenCPN storage, usually
+`Android/data/org.opencpn.opencpn/files/VDR`. Copy files to this folder,
+for example from a PC, to replay them. Recordings are also stored here.
+* The size of the buttons follows the size of the display and the user
+interface scale set in the OpenCPN options.
 * When recording, the VDR plugin includes all NMEA data available on the
 internal bus in OpenCPN. Even data not recognized or used by OpenCPN
 will be recorded. Everything (almost) in the ToolBar→Connections→NMEA

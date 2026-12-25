@@ -26,7 +26,7 @@
 #include <wx/wx.h>
 #endif
 
-#include <wx/button.h>
+#include <wx/bmpbuttn.h>
 #include <wx/event.h>
 #include <wx/slider.h>
 #include <wx/stattext.h>
@@ -107,21 +107,24 @@ private:
    *
    * Updates playback timing when speed multiplier changes.
    */
-  void OnSpeedSliderUpdated(wxCommandEvent& event);
+  void OnSpeedSliderUpdated();
+
+  /** Show current speed, used if the slider does not. */
+  void UpdateSpeedLabel();
 
   /**
    * Handle progress slider dragging.
    *
    * Temporarily pauses playback while user drags position slider.
    */
-  void OnProgressSliderUpdated(wxScrollWinEvent& event);
+  void OnProgressSliderUpdated();
 
   /**
    * Handle progress slider release.
    *
    * Seeks to new position and resumes playback if previously playing.
    */
-  void OnProgressSliderEndDrag(wxScrollEvent& event);
+  void OnProgressSliderEndDrag();
 
   /** Handle data format selection changes. */
   void OnDataFormatRadioButton(wxCommandEvent& event);
@@ -146,21 +149,34 @@ private:
 
   bool LoadFile(const wxString& current_file);
 
+  /** Let user select a file, return empty string if cancelled. */
+  wxString SelectFile();
+
   /** Compute button, icon and minimum text sizes for current display. */
   void ComputeSizes();
 
   /** Apply sizes from ComputeSizes() to existing controls. */
   void ApplySizes();
 
-  wxButton* m_load_btn;          //!< Button to load VDR file
-  wxButton* m_settings_btn;      //!< Button to open settings dialog
-  wxButton* m_play_pause_btn;    //!< Toggle button for play/pause
+  /** Add title row and resize grip, used when the platform has none. */
+  void AddTitleRow();
+
+  /** Hide the window, pausing any playback. */
+  void ClosePane();
+
+  /** Parent of the controls: a scrolled window or, usually, just this. */
+  wxWindow* m_body;
+
+  wxBitmapButton* m_load_btn;        //!< Button to load VDR file
+  wxBitmapButton* m_settings_btn;    //!< Button to open settings dialog
+  wxBitmapButton* m_play_pause_btn;  //!< Toggle button for play/pause
   wxString m_play_btn_tooltip;   //!< Tooltip text for play state
   wxString m_pause_btn_tooltip;  //!< Tooltip text for pause state
   wxString m_stop_btn_tooltip;   //!< Tooltip text for stop state
 
   wxSlider* m_speed_slider;     //!< Slider control for playback speed
   wxSlider* m_progress_slider;  //!< Slider control for playback position
+  wxStaticText* m_speed_label;  //!< Label showing playback speed
   wxStaticText* m_file_label;   //!< Label showing current filename
   wxStaticText* m_time_label;   //!< Label showing current timestamp
   std::shared_ptr<RecordPlayMgr> m_record_play_mgr;

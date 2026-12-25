@@ -24,5 +24,11 @@ extern wxString g_svg_file_open;
 extern wxString g_svg_play_circle;
 extern wxString g_svg_pause_circle;
 extern wxString g_svg_stop_circle;
+extern wxString g_svg_close;
+extern wxString g_svg_resize;
+extern wxString g_svg_check_on;
+extern wxString g_svg_check_off;
+extern wxString g_svg_radio_on;
+extern wxString g_svg_radio_off;
 
 #endif /* ICONS_H */

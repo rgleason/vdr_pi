@@ -175,6 +175,11 @@ double OCPN_GetWinDIPScaleFactor() { return 1.0; }
 
 double PlugInGetDisplaySizeMM() { return 1.0; }
 
+double GetOCPNGUIToolScaleFactor_PlugIn(int) { return 1.0; }
+double GetOCPNGUIToolScaleFactor_PlugIn() { return 1.0; }
+
+bool IsTouchInterface_PlugIn() { return false; }
+
 std::vector<DriverHandle> GetActiveDrivers() { return {}; }
 
 CommDriverResult WriteCommDriver(

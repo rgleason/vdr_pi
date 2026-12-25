@@ -70,6 +70,8 @@ struct CSVField {
 };
 
 class RecordPlayMgr {
+  friend class PlaybackControlTests;  // Unit tests
+
 public:
   /**
    * Constructor
@@ -181,6 +183,9 @@ public:
    */
   wxString GetInputFile() const;
 
+  /** Return directory selected for recordings. */
+  wxString GetRecordingDir() const { return m_recording_dir; }
+
   /** Clear current input file reference and close file if open. */
   void ClearInputFile();
 
@@ -289,9 +294,6 @@ private:
 
   /** Get current data format setting for VDR output */
   VdrDataFormat GetDataFormat() const { return m_data_format; }
-
-  /** Get configured recording directory. */
-  wxString GetRecordingDir() const { return m_recording_dir; }
 
   /**
    * Generate filename for new recording based on current UTC time.
@@ -511,8 +513,8 @@ private:
 
   std::unique_ptr<DataMonitorReplayMgr> DmReplayMgrFactory();
 
-  int m_tb_item_id_record;
-  int m_tb_item_id_play;
+  int m_tb_item_id_record = -1;
+  int m_tb_item_id_play = -1;
 
   std::unique_ptr<DataMonitorReplayMgr> m_dm_replay_mgr;
 
@@ -551,7 +553,7 @@ private:
   bool m_playing;
 
   /** Flag indicating whether end of file has been reached. */
-  bool m_at_file_end;
+  bool m_at_file_end = false;
 
   /** Current data format used for recording and playback. */
   VdrDataFormat m_data_format;
@@ -635,7 +637,7 @@ private:
   wxDateTime m_current_timestamp;
 
   /** Track whether file has valid timestamps. */
-  bool m_has_timestamps;
+  bool m_has_timestamps = false;
 
   /**
    * Configuration parameter to control whether auto-start recording is enabled
@@ -674,7 +676,7 @@ private:
    * if the speed over ground drops below the threshold and then rises above it
    * again.
    */
-  bool m_recording_manually_disabled;
+  bool m_recording_manually_disabled = false;
 
   int m_stop_delay;  //!< Minutes to wait before stopping.
 
@@ -698,8 +700,8 @@ private:
   /** Flag indicating if messages have been dropped from the buffer. */
   bool m_messages_dropped;
 
-  wxEvtHandler* m_event_handler;
-  VdrTimer* m_timer;
+  wxEvtHandler* m_event_handler = nullptr;
+  VdrTimer* m_timer = nullptr;
   TimestampParser m_timestamp_parser;  //!< Helper for timestamp parsing
 
   /**
@@ -713,7 +715,7 @@ private:
   /** The primary time source in the VDR recording. */
   TimeSource m_primary_time_source;
 
-  bool m_has_primary_time_source;
+  bool m_has_primary_time_source = false;
 
   opencpn_plugin* m_parent;
   VdrControlGui* m_control_gui;

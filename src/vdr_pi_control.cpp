@@ -21,26 +21,32 @@
 
 #include <wx/bmpbuttn.h>
 #include <wx/colour.h>
-#include <wx/display.h>
+#include <wx/filename.h>
 #include <wx/gdicmn.h>
+#include <wx/scrolwin.h>
 #include <wx/sizer.h>
 #include <wx/slider.h>
 #include <wx/statbox.h>
 
 #include "vdr_pi_control.h"
 #include "vdr_pi.h"
+#include "file_list_dialog.h"
 #include "icons.h"
+#include "title_row.h"
 
-const char* const kBadVdrFormat =
-    _(R"(This file seems to not be recorded by Data Monitor
+// Functions: a static string would be initiated before translations are loaded.
+static wxString BadVdrFormatMsg() {
+  return _(R"(This file seems to not be recorded by Data Monitor
 in VDR mode. You might want to change the Replay
 preferences to better match it )");
+}
 
-const char* const kBadNonVdrFormat =
-    _(R"(This file seems to be recorded by Data Monitor
+static wxString BadNonVdrFormatMsg() {
+  return _(R"(This file seems to be recorded by Data Monitor
 in VDR mode. You might want to adjust the Replay
 preferences to "Use loopback driver" to be able to
 play it.)");
+}
 
 bool VdrControl::LoadFile(const wxString& current_file) {
   bool status = true;
@@ -111,23 +117,7 @@ VdrControl::VdrControl(wxWindow* parent,
 }
 
 void VdrControl::ComputeSizes() {
-  // Ensure minimum button size of 7 mm for touch usability. The size in mm is
-  // for the monitor showing OpenCPN, which is not always the primary one.
-  int display_width = wxGetDisplaySize().x;
-#ifndef __WXQT__
-  if (wxWindow* canvas = GetOCPNCanvasWindow()) {
-    int display = wxDisplay::GetFromWindow(canvas);
-    if (display != wxNOT_FOUND)
-      display_width = wxDisplay(display).GetGeometry().GetWidth();
-  }
-#endif
-  double pixel_per_mm = display_width / PlugInGetDisplaySizeMM();
-  m_button_size = static_cast<int>(7 * pixel_per_mm);
-#ifdef __WXQT__
-  // A simple way to get touch-compatible tool size
-  wxRect tb_rect = GetMasterToolbarRect();
-  m_button_size = std::max(m_button_size, tb_rect.width / 2);
-#endif
+  m_button_size = GetIconSize(this);
   // On Windows wxWidgets scales up plain bitmaps on high DPI displays. The
   // factor, <= 1.0, compensates for this.
   m_svg_size = static_cast<int>(m_button_size * OCPN_GetWinDIPScaleFactor());
@@ -135,8 +125,11 @@ void VdrControl::ComputeSizes() {
 
 void VdrControl::ApplySizes() {
   const wxSize button_size(m_button_size, m_button_size);
+  m_settings_btn->SetMinSize(button_size);
   m_load_btn->SetMinSize(button_size);
   m_play_pause_btn->SetMinSize(button_size);
+  SetTouchSlider(m_progress_slider, m_button_size);
+  SetTouchSlider(m_speed_slider, m_button_size);
   m_settings_btn->SetBitmapLabel(
       GetBitmapFromSVGFile(g_svg_settings, m_svg_size, m_svg_size));
   m_load_btn->SetBitmapLabel(
@@ -145,12 +138,37 @@ void VdrControl::ApplySizes() {
   // Make room for the complete timestamp, but stay within the display.
   int text_width =
       GetTextExtent(_("Date and Time: ") + "0000-00-00 00:00:00 UTC").x;
-  int min_width = std::min(text_width + 2 * GetCharWidth(),
-                           wxGetDisplaySize().x * 9 / 10);
-  GetSizer()->SetMinSize(wxSize(min_width, -1));
+  if (kOwnTitleRow) text_width += m_button_size;  // The resize grip
+  const wxSize display = wxGetDisplaySize();
+  int min_width = std::min(text_width + 2 * GetCharWidth(), display.x * 9 / 10);
+  m_body->GetSizer()->SetMinSize(wxSize(min_width, -1));
 
   UpdateControls();  // Sets the play/pause icon.
+  if (m_body != this) {
+    // A scrolled window does not request space for its contents, do it here.
+    // Leave room for the title and bottom rows.
+    wxSize body_size = m_body->GetSizer()->GetMinSize();
+    body_size.DecTo(wxSize(display.x, display.y - 3 * m_button_size));
+    m_body->SetMinSize(body_size);
+    // Qt does not show the value of a slider, do it here. Avoid that the
+    // slider moves when the number of digits changes.
+    m_speed_label->SetMinSize(
+        wxSize(m_speed_label->GetTextExtent(_("Speed:") + " 1000x").x, -1));
+    // Long messages should be cut off rather than push the sliders outside.
+    for (wxStaticText* label :
+         {m_file_status_lbl, m_network_status_lbl, m_playback_status_lbl})
+      label->SetMinSize(wxSize(m_button_size, label->GetCharHeight()));
+    m_body->FitInside();
+  }
+  UpdateSpeedLabel();
   GetSizer()->Fit(this);
+  // From now on follow the width of the window, whatever size it is given.
+  if (m_body != this) {
+    m_body->GetSizer()->SetMinSize(wxSize(0, 0));
+    m_body->SetVirtualSize(1, m_body->GetSizer()->GetMinSize().y);
+    // Qt might show the scroll bar, making the window narrower, afterwards.
+    m_body->CallAfter([this] { m_body->Layout(); });
+  }
 }
 
 void VdrControl::CreateControls() {
@@ -158,6 +176,16 @@ void VdrControl::CreateControls() {
   auto* main_sizer = new wxBoxSizer(wxVERTICAL);
 
   ComputeSizes();
+  if (kOwnTitleRow) {
+    // User can make the window smaller than its contents, which then scrolls.
+    // Only vertically, a long filename should not push the sliders outside.
+    auto* scrolled = new wxScrolledWindow(this);
+    scrolled->SetScrollRate(0, 5);
+    scrolled->SetBackgroundColour(GetBackgroundColour());
+    m_body = scrolled;
+  } else {
+    m_body = this;
+  }
   const wxSize buttonDimension(m_button_size, m_button_size);
 
   // File information section
@@ -165,7 +193,7 @@ void VdrControl::CreateControls() {
 
   // Settings button
   m_settings_btn = new wxBitmapButton(
-      this, wxID_ANY,
+      m_body, wxID_ANY,
       GetBitmapFromSVGFile(g_svg_settings, m_svg_size, m_svg_size),
       wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
   m_settings_btn->SetToolTip(_("Settings"));
@@ -175,7 +203,7 @@ void VdrControl::CreateControls() {
 
   // Load button
   m_load_btn = new wxBitmapButton(
-      this, wxID_ANY,
+      m_body, wxID_ANY,
       GetBitmapFromSVGFile(g_svg_file_open, m_svg_size, m_svg_size),
       wxDefaultPosition, buttonDimension, wxBU_EXACTFIT);
   m_load_btn->SetToolTip(_("Load VDR File"));
@@ -183,12 +211,14 @@ void VdrControl::CreateControls() {
 
   file_sizer->Add(m_load_btn, 0, wxALL, 2);
 
-  m_file_label =
-      new wxStaticText(this, wxID_ANY, _("No file loaded"), wxDefaultPosition,
-                       wxDefaultSize, wxST_ELLIPSIZE_START);
-  file_sizer->Add(m_file_label, 1, wxALL | wxEXPAND, 2);
+  m_file_label = new wxStaticText(m_body, wxID_ANY, _("No file loaded"),
+                                  wxDefaultPosition, wxDefaultSize,
+                                  wxST_ELLIPSIZE_START | wxST_NO_AUTORESIZE);
+  // A long filename is cut off instead of making the dialog wider.
+  if (kOwnTitleRow) m_file_label->SetMinSize(wxSize(2 * m_button_size, -1));
+  file_sizer->Add(m_file_label, 1, wxALL | wxALIGN_CENTER_VERTICAL, 2);
 
-  main_sizer->Add(file_sizer, 0, wxALL, 4);
+  main_sizer->Add(file_sizer, 0, wxEXPAND | wxALL, 4);
 
   // Play controls and progress in one row
   auto* control_sizer = new wxBoxSizer(wxHORIZONTAL);
@@ -199,7 +229,7 @@ void VdrControl::CreateControls() {
   m_stop_btn_tooltip = _("End of File");
 
   m_play_pause_btn = new wxBitmapButton(
-      this, wxID_ANY,
+      m_body, wxID_ANY,
       GetBitmapFromSVGFile(g_svg_play_circle, m_svg_size, m_svg_size),
       wxDefaultPosition, buttonDimension, wxBU_EXACTFIT);
   m_play_pause_btn->SetToolTip(m_play_btn_tooltip);
@@ -209,75 +239,136 @@ void VdrControl::CreateControls() {
 
   // Progress slider in the same row as play button
   m_progress_slider =
-      new wxSlider(this, wxID_ANY, 0, 0, 1000, wxDefaultPosition, wxDefaultSize,
-                   wxSL_HORIZONTAL | wxSL_BOTTOM);
-  m_progress_slider->Bind(
-      wxEVT_SCROLLWIN_THUMBTRACK,
-      [&](wxScrollWinEvent& ev) { OnProgressSliderUpdated(ev); });
-  m_progress_slider->Bind(
-      wxEVT_SCROLLWIN_THUMBRELEASE,
-      [&](wxScrollWinEvent& ev) { OnProgressSliderUpdated(ev); });
+      new wxSlider(m_body, wxID_ANY, 0, 0, 1000, wxDefaultPosition,
+                   wxDefaultSize, wxSL_HORIZONTAL | wxSL_BOTTOM);
+  if (kOwnTitleRow) {
+    BindTouchSlider(
+        m_progress_slider, [&] { OnProgressSliderUpdated(); },
+        [&] { OnProgressSliderEndDrag(); });
+  } else {
+    m_progress_slider->Bind(wxEVT_SCROLL_THUMBTRACK, [&](wxScrollEvent& ev) {
+      OnProgressSliderUpdated();
+      ev.Skip();
+    });
+    // Released after dragging, clicked beside the knob or using keyboard.
+    auto on_moved = [&](wxScrollEvent& ev) {
+      OnProgressSliderUpdated();
+      OnProgressSliderEndDrag();
+      ev.Skip();
+    };
+    m_progress_slider->Bind(wxEVT_SCROLL_THUMBRELEASE, on_moved);
+    m_progress_slider->Bind(wxEVT_SCROLL_TOP, on_moved);
+    m_progress_slider->Bind(wxEVT_SCROLL_BOTTOM, on_moved);
+    m_progress_slider->Bind(wxEVT_SCROLL_LINEUP, on_moved);
+    m_progress_slider->Bind(wxEVT_SCROLL_LINEDOWN, on_moved);
+    m_progress_slider->Bind(wxEVT_SCROLL_PAGEUP, on_moved);
+    m_progress_slider->Bind(wxEVT_SCROLL_PAGEDOWN, on_moved);
+  }
 
-  control_sizer->Add(m_progress_slider, 1, wxALIGN_CENTER_VERTICAL, 0);
+  control_sizer->Add(m_progress_slider, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT,
+                     kOwnTitleRow ? 2 * GetCharWidth() : 0);
   main_sizer->Add(control_sizer, 0, wxEXPAND | wxALL, 4);
 
-  // Time label
-  m_time_label = new wxStaticText(this, wxID_ANY, _("Date and Time: --"));
-  main_sizer->Add(m_time_label, 0, wxEXPAND | wxALL, 4);
+  // Time label, below the scrolled part if there is one.
+  m_time_label = new wxStaticText(kOwnTitleRow ? this : m_body, wxID_ANY,
+                                  _("Date and Time: ") + "--");
+  if (!kOwnTitleRow) main_sizer->Add(m_time_label, 0, wxEXPAND | wxALL, 4);
 
   // Speed control
   auto* speed_sizer = new wxBoxSizer(wxHORIZONTAL);
-  speed_sizer->Add(new wxStaticText(this, wxID_ANY, _("Speed:")), 0,
-                   wxALIGN_CENTER_VERTICAL | wxRIGHT, 3);
+  m_speed_label = new wxStaticText(m_body, wxID_ANY, _("Speed:"));
+  speed_sizer->Add(m_speed_label, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 3);
   m_speed_slider =
-      new wxSlider(this, wxID_ANY, 1, 1, 1000, wxDefaultPosition, wxDefaultSize,
-                   wxSL_HORIZONTAL | wxSL_VALUE_LABEL);
-  m_speed_slider->Bind(wxEVT_SLIDER,
-                       [&](wxCommandEvent& ev) { OnSpeedSliderUpdated(ev); });
-  speed_sizer->Add(m_speed_slider, 1, wxALL | wxEXPAND, 0);
+      new wxSlider(m_body, wxID_ANY, 1, 1, 1000, wxDefaultPosition,
+                   wxDefaultSize, wxSL_HORIZONTAL | wxSL_VALUE_LABEL);
+  if (kOwnTitleRow)
+    BindTouchSlider(m_speed_slider, [&] { OnSpeedSliderUpdated(); }, [] {});
+  else
+    m_speed_slider->Bind(wxEVT_SLIDER,
+                         [&](wxCommandEvent&) { OnSpeedSliderUpdated(); });
+  speed_sizer->Add(m_speed_slider, 1, wxRIGHT | wxEXPAND,
+                   kOwnTitleRow ? 2 * GetCharWidth() : 0);
   main_sizer->Add(speed_sizer, 0, wxEXPAND | wxALL, 4);
 
   // Add status panel
-  auto* status_box = new wxStaticBox(this, wxID_ANY, _("Status"));
+  auto* status_box = new wxStaticBox(m_body, wxID_ANY, _("Status"));
   auto* status_sizer = new wxStaticBoxSizer(status_box, wxVERTICAL);
 
   // File status
   auto* file_status_sizer = new wxBoxSizer(wxHORIZONTAL);
-  file_status_sizer->Add(new wxStaticText(this, wxID_ANY, _("File: ")), 0,
+  file_status_sizer->Add(new wxStaticText(m_body, wxID_ANY, _("File: ")), 0,
                          wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
-  m_file_status_lbl = new wxStaticText(this, wxID_ANY, "");
+  m_file_status_lbl =
+      new wxStaticText(m_body, wxID_ANY, "", wxDefaultPosition, wxDefaultSize,
+                       kOwnTitleRow ? wxST_NO_AUTORESIZE : 0);
   file_status_sizer->Add(m_file_status_lbl, 1, wxALIGN_CENTER_VERTICAL);
   status_sizer->Add(file_status_sizer, 0, wxEXPAND | wxALL, 5);
 
   // Network status
   auto* network_status_sizer = new wxBoxSizer(wxHORIZONTAL);
-  network_status_sizer->Add(new wxStaticText(this, wxID_ANY, _("Network: ")), 0,
-                            wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
-  m_network_status_lbl = new wxStaticText(this, wxID_ANY, "");
+  network_status_sizer->Add(new wxStaticText(m_body, wxID_ANY, _("Network: ")),
+                            0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
+  m_network_status_lbl =
+      new wxStaticText(m_body, wxID_ANY, "", wxDefaultPosition, wxDefaultSize,
+                       kOwnTitleRow ? wxST_NO_AUTORESIZE : 0);
   network_status_sizer->Add(m_network_status_lbl, 1, wxALIGN_CENTER_VERTICAL);
   status_sizer->Add(network_status_sizer, 0, wxEXPAND | wxALL, 5);
 
   // Playback status
   auto* playback_status_sizer = new wxBoxSizer(wxHORIZONTAL);
-  playback_status_sizer->Add(new wxStaticText(this, wxID_ANY, _("Playback: ")),
-                             0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
-  m_playback_status_lbl = new wxStaticText(this, wxID_ANY, "");
+  playback_status_sizer->Add(
+      new wxStaticText(m_body, wxID_ANY, _("Playback: ")), 0,
+      wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
+  m_playback_status_lbl =
+      new wxStaticText(m_body, wxID_ANY, "", wxDefaultPosition, wxDefaultSize,
+                       kOwnTitleRow ? wxST_NO_AUTORESIZE : 0);
   playback_status_sizer->Add(m_playback_status_lbl, 1, wxALIGN_CENTER_VERTICAL);
   status_sizer->Add(playback_status_sizer, 0, wxEXPAND | wxALL, 5);
 
   main_sizer->Add(status_sizer, 0, wxEXPAND | wxALL, 5);
 
-  SetSizer(main_sizer);
+  m_body->SetSizer(main_sizer);
+  if (kOwnTitleRow) AddTitleRow();
+  SetTouchScrollBars(this);
 
   // Initial state
   ApplySizes();
   Hide();
 }
 
+void VdrControl::AddTitleRow() {
+  const WindowFrame frame =
+      PaneFrame(this, GetFrameAuiManager(), [this] { ClosePane(); });
+  auto* bottom_sizer = new wxBoxSizer(wxHORIZONTAL);
+  bottom_sizer->Add(m_time_label, 1, wxALIGN_CENTER_VERTICAL | wxLEFT, 4);
+  const wxSize min_size(5 * m_button_size, 4 * m_button_size);
+  bottom_sizer->Add(new ResizeGrip(this, min_size, frame));
+
+  auto* sizer = new wxBoxSizer(wxVERTICAL);
+  sizer->Add(new TitleRow(this, _("Voyage Data Recorder"), frame), 0, wxEXPAND);
+  sizer->Add(m_body, 1, wxEXPAND);
+  sizer->Add(bottom_sizer, 0, wxEXPAND);
+  SetSizer(sizer);
+}
+
+void VdrControl::ClosePane() {
+  if (m_record_play_mgr->IsPlaying()) PausePlayback();
+  GetFrameAuiManager()->GetPane(this).Hide();
+  GetFrameAuiManager()->Update();
+  m_record_play_mgr->SetToolbarToolStatus();
+}
+
+void VdrControl::UpdateSpeedLabel() {
+  if (kOwnTitleRow)
+    m_speed_label->SetLabel(
+        _("Speed:") + wxString::Format(" %dx", m_speed_slider->GetValue()));
+}
+
 void VdrControl::SetSpeedMultiplier(int value) {
   value = std::max(value, m_speed_slider->GetMin());
   value = std::min(value, m_speed_slider->GetMax());
   m_speed_slider->SetValue(value);
+  UpdateSpeedLabel();
 }
 
 void VdrControl::UpdateTimeLabel() {
@@ -286,8 +377,46 @@ void VdrControl::UpdateTimeLabel() {
         "%Y-%m-%d %H:%M:%S UTC", wxDateTime::UTC);
     m_time_label->SetLabel(_("Date and Time: ") + time_str);
   } else {
-    m_time_label->SetLabel(_("Date and Time: --"));
+    m_time_label->SetLabel(_("Date and Time: ") + "--");
   }
+}
+
+wxString VdrControl::SelectFile() {
+  wxString file;
+  wxString init_directory = "";
+  if (kOwnTitleRow) {
+    // Some OpenCPN versions for Android can only select directories, or return
+    // before the user has selected anything. Hence, use our own list.
+    init_directory = *GetpPrivateApplicationDataLocation();
+    const wxString vdr_dir = init_directory + "/VDR";
+    if (!wxDirExists(vdr_dir)) wxMkdir(vdr_dir);
+    std::vector<PlaybackDir> dirs = {{vdr_dir, "", true},
+                                     {init_directory, "vdr_*", false}};
+    const wxString recording_dir = m_record_play_mgr->GetRecordingDir();
+    for (const char* pattern : {"*.txt", "*.csv", "*.nmea", "*.log"}) {
+      // The default directory contains also logs and more from OpenCPN.
+      if (!wxFileName::DirName(recording_dir)
+               .SameAs(wxFileName::DirName(init_directory)))
+        dirs.push_back({recording_dir, pattern, false});
+    }
+    FileListDialog dialog(GetOCPNCanvasWindow(), FindPlaybackFiles(dirs),
+                          vdr_dir);
+    const int response = dialog.ShowModal();
+    if (response == wxID_OK) return dialog.GetPath();
+    if (response != FileListDialog::kBrowse) return "";
+  }
+  int response = PlatformFileSelectorDialog(GetOCPNCanvasWindow(), &file,
+                                            _("Select Playback File"),
+                                            init_directory, "", "*.*");
+  if (response != wxID_OK) return "";
+  if (file.empty() || !wxFileExists(file)) {
+    OCPNMessageBox_PlugIn(
+        GetOCPNCanvasWindow(),
+        _("OpenCPN did not return any file. Copy it to the VDR folder and "
+          "select it in the list instead."));
+    return "";
+  }
+  return file;
 }
 
 void VdrControl::OnLoadButton(wxCommandEvent& event) {
@@ -296,29 +425,21 @@ void VdrControl::OnLoadButton(wxCommandEvent& event) {
     StopPlayback();
   }
 
-  wxString file;
-  wxString init_directory = "";
-#ifdef __WXQT__
-  init_directory = *GetpPrivateApplicationDataLocation();
-#endif
-
-  int response = PlatformFileSelectorDialog(GetOCPNCanvasWindow(), &file,
-                                            _("Select Playback File"),
-                                            init_directory, "", "*.*");
-  if (response != wxID_OK) return;
+  const wxString file = SelectFile();
+  if (file.empty()) return;
 
   bool is_vdrfile = DataMonitorReplayMgr::IsVdrFormat(file.ToStdString());
   if (m_record_play_mgr->IsUsingLoopback()) {
     if (!is_vdrfile)
-      OCPNMessageBox_PlugIn(GetOCPNCanvasWindow(), kBadVdrFormat);
+      OCPNMessageBox_PlugIn(GetOCPNCanvasWindow(), BadVdrFormatMsg());
   } else {
     if (is_vdrfile)
-      OCPNMessageBox_PlugIn(GetOCPNCanvasWindow(), kBadNonVdrFormat);
+      OCPNMessageBox_PlugIn(GetOCPNCanvasWindow(), BadNonVdrFormatMsg());
   }
   LoadFile(file);
 }
 
-void VdrControl::OnProgressSliderUpdated(wxScrollWinEvent& event) {
+void VdrControl::OnProgressSliderUpdated() {
   if (!m_is_dragging) {
     m_is_dragging = true;
     m_was_playing_before_drag = m_record_play_mgr->IsPlaying();
@@ -338,10 +459,10 @@ void VdrControl::OnProgressSliderUpdated(wxScrollWinEvent& event) {
         m_record_play_mgr->GetFirstTimestamp() + current_span);
     UpdateTimeLabel();
   }
-  event.Skip();
 }
 
-void VdrControl::OnProgressSliderEndDrag(wxScrollEvent& event) {
+void VdrControl::OnProgressSliderEndDrag() {
+  if (!m_is_dragging) return;  // Released without moving
   double fraction = m_progress_slider->GetValue() / 1000.0;
   m_record_play_mgr->SeekToFraction(fraction);
   // Reset the end-of-file state when user drags the slider, the button should
@@ -352,14 +473,13 @@ void VdrControl::OnProgressSliderEndDrag(wxScrollEvent& event) {
   }
   m_is_dragging = false;
   UpdateControls();
-  event.Skip();
 }
 
 void VdrControl::UpdateControls() {
   bool has_file = !m_record_play_mgr->GetInputFile().IsEmpty();
   bool is_recording = m_record_play_mgr->IsRecording();
   bool is_playing = m_record_play_mgr->IsPlaying();
-  bool is_at_end = m_record_play_mgr->IsAtFileEnd();
+  bool is_at_end = has_file && m_record_play_mgr->IsAtFileEnd();
 
   // Update the play/pause/stop button appearance
   if (is_at_end) {
@@ -395,8 +515,14 @@ void VdrControl::UpdateControls() {
     m_time_label->SetLabel(_("Date and Time: ") + "--");
   }
 
-  if (!is_playing && is_at_end) UpdatePlaybackStatus(_("Stopped"));
+  if (!is_playing && is_at_end)
+    UpdatePlaybackStatus(_("Stopped"));
+  else if (is_playing)
+    UpdatePlaybackStatus(_("Playing"));
+  else if (m_playback_status_lbl->GetLabel() == _("Playing"))
+    UpdatePlaybackStatus(_("Paused"));
   Layout();
+  if (m_body != this) m_body->Layout();
 }
 
 double VdrControl::GetSpeedMultiplier() const {
@@ -461,7 +587,8 @@ void VdrControl::OnSettingsButton(wxCommandEvent& event) {
   event.Skip();
 }
 
-void VdrControl::OnSpeedSliderUpdated(wxCommandEvent& event) {
+void VdrControl::OnSpeedSliderUpdated() {
+  UpdateSpeedLabel();
   if (m_record_play_mgr->IsPlaying()) {
     m_record_play_mgr->AdjustPlaybackBaseTime();
   }
@@ -491,6 +618,7 @@ void VdrControl::SetColorScheme(PI_ColorScheme cs) {
   wxColour cl;
   GetGlobalColor("DILG1", &cl);
   SetBackgroundColour(cl);
+  if (m_body != this) m_body->SetBackgroundColour(cl);
 
   Refresh(false);
 }

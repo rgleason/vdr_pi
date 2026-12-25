@@ -40,6 +40,7 @@
 #include "ocpn_plugin.h"
 #include "record_play_mgr.h"
 #include "recording_store.h"
+#include "title_row.h"
 #include "vdr_pi_control.h"
 #include "vdr_pi.h"
 #include "vdr_pi_prefs.h"
@@ -624,6 +625,8 @@ void RecordPlayMgr::Notify() {
 
     if (m_istream.Eof() && line.IsEmpty()) {
       m_at_file_end = true;
+      // Send also the last ones, usually less than a complete batch.
+      FlushSentenceBuffer();
       PausePlayback();
       if (m_control_gui) {
         m_control_gui->UpdateControls();
@@ -705,15 +708,17 @@ void RecordPlayMgr::Notify() {
 }
 
 void RecordPlayMgr::OnVdrMsg(VdrMsgType type, const std::string msg) {
+  wxString text = wxString::FromUTF8(msg.c_str());
+  if (text.empty()) text = wxString(msg);  // Not valid UTF-8
   switch (type) {
     case VdrMsgType::kDebug:
-      wxLogDebug(wxString(msg));
+      wxLogDebug("%s", text);
       break;
     case VdrMsgType::kMessage:
-      wxLogMessage(wxString(msg));
+      wxLogMessage("%s", text);
       break;
     case VdrMsgType::kInfo:
-      OCPNMessageBox_PlugIn(wxTheApp->GetTopWindow(), msg);
+      OCPNMessageBox_PlugIn(wxTheApp->GetTopWindow(), text);
       break;
   }
 }
@@ -746,11 +751,8 @@ void RecordPlayMgr::OnToolbarToolCallback(int id) {
     // Check if the toolbar button is being toggled off
     // if (m_callbacks.get_control()) {
     if (control_pane.IsShown()) {
-      // Stop any active playback
-      if (m_timer->IsRunning()) {
-        m_timer->Stop();
-        m_istream.Close();
-      }
+      // Pause any active playback
+      if (IsPlaying()) PausePlayback();
 
       // Hide control window
       control_pane.Hide();
@@ -763,6 +765,13 @@ void RecordPlayMgr::OnToolbarToolCallback(int id) {
 
     // if (!m_callbacks.get_control()) {
     if (!control_pane.IsShown()) {
+      if (kOwnTitleRow && control_pane.frame) {
+        // The display might have been rotated since last time.
+        const wxRect rect =
+            FitInDisplay(control_pane.frame->GetRect(), wxGetDisplaySize());
+        control_pane.FloatingPosition(rect.GetPosition())
+            .FloatingSize(rect.GetSize());
+      }
       control_pane.Show();
       if (m_protocols.replay_mode == ReplayMode::kLoopback) {
         m_control_gui->EnableSpeedSlider(false);
@@ -1082,11 +1091,11 @@ void RecordPlayMgr::StartPlayback(wxString& file_status) {
     return;
   }
 
-  // Reset end-of-file state when starting playback
+  // Start from the beginning if at the end or stopped, otherwise continue
+  // from the position where playback was paused or which user has selected.
+  const bool from_start =
+      m_at_file_end || !m_istream.IsOpened() || m_istream.Eof();
   m_at_file_end = false;
-
-  // Always adjust base time when starting playback, whether from pause or seek
-  AdjustPlaybackBaseTime();
 
   if (!m_istream.IsOpened()) {
     if (!m_istream.Open(m_input_file)) {
@@ -1095,6 +1104,13 @@ void RecordPlayMgr::StartPlayback(wxString& file_status) {
       return;
     }
   }
+  if (from_start) {
+    m_istream.GoToLine(-1);
+    m_current_timestamp = m_first_timestamp;
+    m_sentence_buffer.clear();
+  }
+  // Always adjust base time when starting playback, whether from pause or seek
+  AdjustPlaybackBaseTime();
   m_messages_dropped = false;
   m_playing = true;
 
@@ -1114,8 +1130,6 @@ void RecordPlayMgr::StartPlayback(wxString& file_status) {
       "Start playback from file: %s. Progress: %.2f. Has timestamps: %d",
       m_input_file, GetProgressFraction(), m_has_timestamps);
   // Process first line immediately.
-  m_istream.GoToLine(-1);
-
   Notify();
 }
 
@@ -1296,17 +1310,6 @@ void RecordPlayMgr::ShowPreferencesDialog(wxWindow* parent) {
                      m_log_rotate, m_log_rotate_interval,
                      m_auto_start_recording, m_use_speed_threshold,
                      m_speed_threshold, m_stop_delay, m_protocols);
-#ifdef __WXQT__  // Android
-  if (parent && parent->GetParent()) {
-    int xmax = parent->GetSize().GetWidth();
-    int ymax = parent->GetParent()
-                   ->GetSize()
-                   .GetHeight();  // This would be the Options dialog itself
-    dlg.SetSize(xmax, ymax);
-    dlg.Layout();
-    dlg.Move(0, 0);
-  }
-#endif
 
   if (dlg.ShowModal() == wxID_OK) {
     bool previous_nmea2000_state = m_protocols.nmea2000;
@@ -1338,38 +1341,7 @@ void RecordPlayMgr::ShowPreferencesDialog(wxWindow* parent) {
 }
 
 void RecordPlayMgr::ShowPreferencesDialogNative(wxWindow* parent) {
-  VdrPrefsDialog dlg(parent, wxID_ANY, m_data_format, m_recording_dir,
-                     m_log_rotate, m_log_rotate_interval,
-                     m_auto_start_recording, m_use_speed_threshold,
-                     m_speed_threshold, m_stop_delay, m_protocols);
-
-  if (dlg.ShowModal() == wxID_OK) {
-    bool previous_nmea2000_state = m_protocols.nmea2000;
-    bool previous_signal_k_state = m_protocols.signalK;
-    SetDataFormat(dlg.GetDataFormat());
-    SetRecordingDir(dlg.GetRecordingDir());
-    SetLogRotate(dlg.GetLogRotate());
-    SetLogRotateInterval(dlg.GetLogRotateInterval());
-    SetAutoStartRecording(dlg.GetAutoStartRecording());
-    SetUseSpeedThreshold(dlg.GetUseSpeedThreshold());
-    SetSpeedThreshold(dlg.GetSpeedThreshold());
-    SetStopDelay(dlg.GetStopDelay());
-    m_protocols = dlg.GetProtocolSettings();
-    SaveConfig();
-
-    // Update NMEA 2000 listeners if the setting changed
-    if (previous_nmea2000_state != m_protocols.nmea2000) {
-      UpdateNMEA2000Listeners();
-    }
-    if (previous_signal_k_state != m_protocols.signalK) {
-      UpdateSignalKListeners();
-    }
-
-    // Update UI if needed
-    if (m_control_gui) {
-      m_control_gui->UpdateControls();
-    }
-  }
+  ShowPreferencesDialog(parent);
 }
 
 void RecordPlayMgr::CheckLogRotation() {
@@ -1727,7 +1699,8 @@ bool RecordPlayMgr::SeekToFraction(double fraction) {
   if (!HasValidTimestamps()) {
     int total_lines = m_istream.GetLineCount();
     if (total_lines > 0) {
-      int target_line = static_cast<int>(fraction * total_lines);
+      int target_line =
+          std::min(static_cast<int>(fraction * total_lines), total_lines - 1);
       m_istream.GoToLine(target_line);
       return true;
     }
@@ -1898,10 +1871,20 @@ bool RecordPlayMgr::LoadFile(const wxString& filename, wxString* error) {
     }
     return false;
   }
+  m_istream.GoToLine(-1);
+  m_sentence_buffer.clear();
   return true;
 }
 
 void RecordPlayMgr::SetToolbarToolStatus() {
-  SetToolbarItemState(m_tb_item_id_play, IsPlaying());
+  // The play button opens and closes the control window, reflect that.
+  wxAuiManager* mgr = GetFrameAuiManager();
+  bool is_shown = false;
+  if (mgr) {
+    // A pane which does not exist, as during startup, claims to be shown.
+    const wxAuiPaneInfo& pane = mgr->GetPane(kControlWinName);
+    is_shown = pane.IsOk() && pane.IsShown();
+  }
+  SetToolbarItemState(m_tb_item_id_play, is_shown || IsPlaying());
   SetToolbarItemState(m_tb_item_id_record, IsRecording());
 }
