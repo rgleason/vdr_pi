@@ -2,8 +2,11 @@ Testing VDR
 ===========
 
 The test/ directory contains a number of unit tests.
-These are built by default but can be disabled by setting the
-cmake configuration variable `BUILD_TESTING` to `OFF`.
+These are not built by default. Enable them by configuring with
+`cmake -DBUILD_TYPE=tarball -DBUILD_TESTING=ON ..`
+
+The CircleCI job `unit-tests` runs the tests on Linux for each push, see
+`ci/circleci-unit-tests.sh`.
 
 A cmake build target `run-tests` is available to run the tests
 using ctest.

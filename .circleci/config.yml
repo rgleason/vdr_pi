@@ -24,6 +24,16 @@ flatpak-steps: &flatpak-steps
     - run: ci/git-push.sh /build-flatpak
 
 jobs:
+  unit-tests:
+    docker:
+      - image: debian:trixie
+    steps:
+      - run: apt-get -q update && apt-get -q -y install git ca-certificates
+      - checkout
+      - run: ci/circleci-unit-tests.sh
+      - store_test_results:
+          path: build-tests/test-results
+
   build-bookworm:
     machine:
       image: ubuntu-2204:current
@@ -243,6 +253,9 @@ workflows:
   version: 2.1
   build_all:
     jobs:
+
+      - unit-tests:
+          <<: *std-filters
 
       - build-flatpak-arm64-2408:
           <<: *std-filters
