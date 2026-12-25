@@ -75,7 +75,7 @@ int GetRowHeight(const wxWindow* window) {
 static int KnobSize(int icon_size) { return icon_size * 8 / 10; }
 
 int GetIndicatorSize(const wxWindow* window) {
-  return std::max(KnobSize(GetIconSize(window)), window->GetCharHeight());
+  return std::max(GetIconSize(window) * 65 / 100, window->GetCharHeight());
 }
 
 int SliderValue(int x, int width, int knob, int min, int max) {
@@ -118,11 +118,7 @@ static void SetIndicatorStyle(wxWindow* window, const QString& style) {
     if (dynamic_cast<wxCheckBox*>(child) ||
         dynamic_cast<wxRadioButton*>(child)) {
       // Set it here rather than in the dialog, nothing can override this.
-      QWidget* widget = child->GetHandle();
-      const int old_height = widget->sizeHint().height();
-      widget->setStyleSheet(style);
-      wxLogMessage("VDR: \"%s\" height %d -> %d", child->GetLabel(), old_height,
-                   widget->sizeHint().height());
+      child->GetHandle()->setStyleSheet(style);
     } else {
       SetIndicatorStyle(child, style);
     }
@@ -176,10 +172,6 @@ void SetTouchIndicators(wxWindow* window) {
           "{ width: %2px; height: %2px; } ")
           .arg(size / 4)
           .arg(size);
-  wxLogMessage("VDR: indicator size %d, icons %s, dialog style \"%s\"", size,
-               ok ? "ok" : "missing",
-               wxString::FromUTF8(
-                   window->GetHandle()->styleSheet().toUtf8().constData()));
   SetIndicatorStyle(window, size_style + style);
 #endif
 }
