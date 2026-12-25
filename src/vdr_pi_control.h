@@ -26,7 +26,7 @@
 #include <wx/wx.h>
 #endif
 
-#include <wx/button.h>
+#include <wx/bmpbuttn.h>
 #include <wx/event.h>
 #include <wx/slider.h>
 #include <wx/stattext.h>
@@ -152,9 +152,18 @@ private:
   /** Apply sizes from ComputeSizes() to existing controls. */
   void ApplySizes();
 
-  wxButton* m_load_btn;          //!< Button to load VDR file
-  wxButton* m_settings_btn;      //!< Button to open settings dialog
-  wxButton* m_play_pause_btn;    //!< Toggle button for play/pause
+  /** Add title row and resize grip, used when the platform has none. */
+  void AddTitleRow();
+
+  /** Hide the window, pausing any playback. */
+  void ClosePane();
+
+  /** Parent of the controls: a scrolled window or, usually, just this. */
+  wxWindow* m_body;
+
+  wxBitmapButton* m_load_btn;        //!< Button to load VDR file
+  wxBitmapButton* m_settings_btn;    //!< Button to open settings dialog
+  wxBitmapButton* m_play_pause_btn;  //!< Toggle button for play/pause
   wxString m_play_btn_tooltip;   //!< Tooltip text for play state
   wxString m_pause_btn_tooltip;  //!< Tooltip text for pause state
   wxString m_stop_btn_tooltip;   //!< Tooltip text for stop state

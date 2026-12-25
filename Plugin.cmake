@@ -64,6 +64,9 @@ set(SRC
   src/record_play_mgr.h
   src/record_play_mgr.cpp
   src/recording_store.h
+  src/title_row.h
+  src/title_row.cpp
+  src/touch_size.h
   src/dm_replay_mgr.h
   src/dm_replay_mgr.cpp
 )

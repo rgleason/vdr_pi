@@ -40,6 +40,7 @@
 #include "ocpn_plugin.h"
 #include "record_play_mgr.h"
 #include "recording_store.h"
+#include "title_row.h"
 #include "vdr_pi_control.h"
 #include "vdr_pi.h"
 #include "vdr_pi_prefs.h"
@@ -712,15 +713,17 @@ void RecordPlayMgr::Notify() {
 }
 
 void RecordPlayMgr::OnVdrMsg(VdrMsgType type, const std::string msg) {
+  wxString text = wxString::FromUTF8(msg.c_str());
+  if (text.empty()) text = wxString(msg);  // Not valid UTF-8
   switch (type) {
     case VdrMsgType::kDebug:
-      wxLogDebug(wxString(msg));
+      wxLogDebug("%s", text);
       break;
     case VdrMsgType::kMessage:
-      wxLogMessage(wxString(msg));
+      wxLogMessage("%s", text);
       break;
     case VdrMsgType::kInfo:
-      OCPNMessageBox_PlugIn(wxTheApp->GetTopWindow(), msg);
+      OCPNMessageBox_PlugIn(wxTheApp->GetTopWindow(), text);
       break;
   }
 }
@@ -770,6 +773,13 @@ void RecordPlayMgr::OnToolbarToolCallback(int id) {
 
     // if (!m_callbacks.get_control()) {
     if (!control_pane.IsShown()) {
+      if (kOwnTitleRow && control_pane.frame) {
+        // The display might have been rotated since last time.
+        const wxRect rect =
+            FitInDisplay(control_pane.frame->GetRect(), wxGetDisplaySize());
+        control_pane.FloatingPosition(rect.GetPosition())
+            .FloatingSize(rect.GetSize());
+      }
       control_pane.Show();
       if (m_protocols.replay_mode == ReplayMode::kLoopback) {
         m_control_gui->EnableSpeedSlider(false);
@@ -1303,17 +1313,6 @@ void RecordPlayMgr::ShowPreferencesDialog(wxWindow* parent) {
                      m_log_rotate, m_log_rotate_interval,
                      m_auto_start_recording, m_use_speed_threshold,
                      m_speed_threshold, m_stop_delay, m_protocols);
-#ifdef __WXQT__  // Android
-  if (parent && parent->GetParent()) {
-    int xmax = parent->GetSize().GetWidth();
-    int ymax = parent->GetParent()
-                   ->GetSize()
-                   .GetHeight();  // This would be the Options dialog itself
-    dlg.SetSize(xmax, ymax);
-    dlg.Layout();
-    dlg.Move(0, 0);
-  }
-#endif
 
   if (dlg.ShowModal() == wxID_OK) {
     bool previous_nmea2000_state = m_protocols.nmea2000;
@@ -1345,38 +1344,7 @@ void RecordPlayMgr::ShowPreferencesDialog(wxWindow* parent) {
 }
 
 void RecordPlayMgr::ShowPreferencesDialogNative(wxWindow* parent) {
-  VdrPrefsDialog dlg(parent, wxID_ANY, m_data_format, m_recording_dir,
-                     m_log_rotate, m_log_rotate_interval,
-                     m_auto_start_recording, m_use_speed_threshold,
-                     m_speed_threshold, m_stop_delay, m_protocols);
-
-  if (dlg.ShowModal() == wxID_OK) {
-    bool previous_nmea2000_state = m_protocols.nmea2000;
-    bool previous_signal_k_state = m_protocols.signalK;
-    SetDataFormat(dlg.GetDataFormat());
-    SetRecordingDir(dlg.GetRecordingDir());
-    SetLogRotate(dlg.GetLogRotate());
-    SetLogRotateInterval(dlg.GetLogRotateInterval());
-    SetAutoStartRecording(dlg.GetAutoStartRecording());
-    SetUseSpeedThreshold(dlg.GetUseSpeedThreshold());
-    SetSpeedThreshold(dlg.GetSpeedThreshold());
-    SetStopDelay(dlg.GetStopDelay());
-    m_protocols = dlg.GetProtocolSettings();
-    SaveConfig();
-
-    // Update NMEA 2000 listeners if the setting changed
-    if (previous_nmea2000_state != m_protocols.nmea2000) {
-      UpdateNMEA2000Listeners();
-    }
-    if (previous_signal_k_state != m_protocols.signalK) {
-      UpdateSignalKListeners();
-    }
-
-    // Update UI if needed
-    if (m_control_gui) {
-      m_control_gui->UpdateControls();
-    }
-  }
+  ShowPreferencesDialog(parent);
 }
 
 void RecordPlayMgr::CheckLogRotation() {

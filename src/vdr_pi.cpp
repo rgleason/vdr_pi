@@ -26,12 +26,8 @@
 
 #include "commons.h"
 #include "icons.h"
+#include "title_row.h"
 #include "ocpn_plugin.h"
-
-const char* const kLongDescription = _(R"(Voyage Data Recorder
-Supports NMEA input data save and replay. From OpenCPN
-version 5.14 also supports replaying log files created
-by the core's Data Monitor)");
 
 // class factories, used to create and destroy instances of the PlugIn
 extern "C" DECL_EXP opencpn_plugin* create_pi(void* ppimgr) {
@@ -116,7 +112,7 @@ void VdrPi::DestroyControl() {
 
 void VdrPi::SetupControl() {
   wxPoint position = wxPoint(100, 100);
-  //  Dialog will be fixed position on Android, so position carefully
+  //  Initial position on Android, next to the toolbar.
 #ifdef __ANDROID__
   wxRect tbRect = GetMasterToolbarRect();
   position.y = 0;
@@ -129,7 +125,7 @@ void VdrPi::SetupControl() {
                            .Float()
                            .FloatingPosition(position)
                            .Dockable(false)
-                           .Fixed()
+                           .Resizable(kOwnTitleRow)
                            .CloseButton(true)
                            .Show(true);
   m_auimgr->AddPane(m_vdr_control, pane);
@@ -161,6 +157,11 @@ wxBitmap* VdrPi::GetPlugInBitmap() { return &m_panel_bitmap; }
 
 wxString VdrPi::GetCommonName() { return _("VDR"); }
 
-wxString VdrPi::GetShortDescription() { return _("Voyage Data RecorderN"); }
+wxString VdrPi::GetShortDescription() { return _("Voyage Data Recorder"); }
 
-wxString VdrPi::GetLongDescription() { return kLongDescription; }
+wxString VdrPi::GetLongDescription() {
+  return _(R"(Voyage Data Recorder
+Supports NMEA input data save and replay. From OpenCPN
+version 5.14 also supports replaying log files created
+by the core's Data Monitor)");
+}

@@ -29,6 +29,7 @@
 #include "vdr_pi_prefs.h"
 
 #include "ocpn_plugin.h"
+#include "title_row.h"
 #include "vdr_pi_prefs_net.h"
 
 static const int kInternalRadioId = wxWindow::NewControlId();
@@ -56,6 +57,7 @@ VdrPrefsDialog::VdrPrefsDialog(
   if (font && font->IsOk()) SetFont(*font);
 
   CreateControls();
+  if (kOwnTitleRow) SetTouchSizes(this, GetIconSize(this));
 
   wxSize available = wxGetClientDisplayRect().GetSize();
 #ifndef __WXQT__
@@ -89,6 +91,25 @@ void VdrPrefsDialog::FitTo(const wxSize& available) {
     tab_size.y = std::max(tab_size.y - std::max(excess.y, 0), 1);
     apply();
   }
+
+  // Let user make the dialog smaller than this, the tabs can scroll.
+  wxSize min_size(40 * GetCharWidth(), 15 * GetCharHeight());
+  min_size.DecTo(GetSize());
+  SetMinSize(min_size);
+}
+
+void VdrPrefsDialog::SetTouchSizes(wxWindow* window, int height) {
+  for (wxWindow* child : window->GetChildren()) {
+    if (dynamic_cast<TitleRow*>(child)) continue;
+    if (dynamic_cast<wxButton*>(child) || dynamic_cast<wxCheckBox*>(child) ||
+        dynamic_cast<wxRadioButton*>(child) ||
+        dynamic_cast<wxSpinCtrl*>(child) ||
+        dynamic_cast<wxSpinCtrlDouble*>(child)) {
+      child->SetMinSize(wxSize(child->GetMinSize().x, height));
+    } else {
+      SetTouchSizes(child, height);
+    }
+  }
 }
 
 void VdrPrefsDialog::OnProtocolCheck(wxCommandEvent& event) {
@@ -115,6 +136,10 @@ void VdrPrefsDialog::CreateControls() {
   auto* main_sizer = new wxBoxSizer(wxVERTICAL);
   SetSizer(main_sizer);
 
+  const WindowFrame frame = DialogFrame(this);
+  if (kOwnTitleRow)
+    main_sizer->Add(new TitleRow(this, GetTitle(), frame), 0, wxEXPAND);
+
   // Create notebook for tabs
   wxNotebook* notebook;
   notebook = new wxNotebook(this, wxID_ANY);
@@ -135,7 +160,15 @@ void VdrPrefsDialog::CreateControls() {
   button_sizer->AddButton(ok_button);
   button_sizer->AddButton(new wxButton(this, wxID_CANCEL));
   button_sizer->Realize();
-  main_sizer->Add(button_sizer, 0, wxEXPAND | wxALL, 5);
+  if (kOwnTitleRow) {
+    const int size = GetIconSize(this);
+    auto* bottom_sizer = new wxBoxSizer(wxHORIZONTAL);
+    bottom_sizer->Add(button_sizer, 1, wxALIGN_CENTER_VERTICAL);
+    bottom_sizer->Add(new ResizeGrip(this, wxSize(6 * size, 5 * size), frame));
+    main_sizer->Add(bottom_sizer, 0, wxEXPAND);
+  } else {
+    main_sizer->Add(button_sizer, 0, wxEXPAND | wxALL, 5);
+  }
 
   // Set initial control states
   UpdateControlStates();

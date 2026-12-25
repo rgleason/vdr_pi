@@ -1,0 +1,129 @@
+/***************************************************************************
+ *   Copyright (C) 2026 Rick Gleason                                       *
+ *                                                                         *
+ *   This program is free software; you can redistribute it and/or modify  *
+ *   it under the terms of the GNU General Public License as published by  *
+ *   the Free Software Foundation; either version 2 of the License, or     *
+ *   (at your option) any later version.                                   *
+ *                                                                         *
+ *   This program is distributed in the hope that it will be useful,       *
+ *   but WITHOUT ANY WARRANTY; without even the implied warranty of        *
+ *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the         *
+ *   GNU General Public License for more details.                          *
+ *                                                                         *
+ *   You should have received a copy of the GNU General Public License     *
+ *   along with this program; if not, see <https://www.gnu.org/licenses/>. *
+ **************************************************************************/
+
+/**
+ * \file
+ * Window decorations for platforms which do not have any.
+ *
+ * Android does not draw window frames, so there is nothing to drag, no close
+ * button and no border to resize. TitleRow and ResizeGrip replaces these.
+ */
+
+#ifndef VDR_TITLE_ROW_H_
+#define VDR_TITLE_ROW_H_
+
+#include <functional>
+
+#include <wx/wxprec.h>
+#ifndef WX_PRECOMP
+#include <wx/wx.h>
+#endif
+
+#include <wx/aui/aui.h>
+#include <wx/dialog.h>
+#include <wx/panel.h>
+#include <wx/statbmp.h>
+#include <wx/stattext.h>
+
+/** True if windows needs to draw their own title row and resize grip. */
+#if defined(__ANDROID__) || defined(VDR_OWN_TITLE_ROW)
+constexpr bool kOwnTitleRow = true;
+#else
+constexpr bool kOwnTitleRow = false;
+#endif
+
+/**
+ * Side in pixels of an icon which is easy to hit using a finger or, on systems
+ * without touch, a cursor. Based on the physical size of the display showing
+ * window and the GUI scale set by user in OpenCPN.
+ */
+int GetIconSize(const wxWindow* window);
+
+/** Limit rect so that it's not larger than, and stays within the display. */
+wxRect FitInDisplay(const wxRect& rect, const wxSize& display);
+
+/** How a TitleRow or ResizeGrip accesses the window it belongs to. */
+struct WindowFrame {
+  std::function<wxRect()> get_rect;             //!< Position on screen, size
+  std::function<void(const wxRect&)> set_rect;  //!< Move and/or resize
+  std::function<void()> close;
+};
+
+/** Access a dialog. Closing a modal dialog is the same as Cancel. */
+WindowFrame DialogFrame(wxDialog* dialog);
+
+/** Access the floating pane containing window. */
+WindowFrame PaneFrame(wxWindow* window, wxAuiManager* mgr,
+                      std::function<void()> close);
+
+/** Makes it possible to drag a window using a finger or the mouse. */
+class DragHandler {
+public:
+  /**
+   * Compute new position and size of the WindowFrame
+   * @param start Rectangle when drag started.
+   * @param delta Distance dragged since then.
+   */
+  using Compute = std::function<wxRect(const wxRect& start, wxPoint delta)>;
+
+  /** @param handle The window to drag, must live as long as this object. */
+  DragHandler(wxWindow* handle, WindowFrame frame, Compute compute);
+
+  DragHandler(const DragHandler&) = delete;
+  DragHandler& operator=(const DragHandler&) = delete;
+
+private:
+  void StartDrag(const wxPoint& pos);
+  void DragTo(const wxPoint& pos);
+  void OnMouse(wxMouseEvent& event);
+
+  wxWindow* const m_handle;
+  const WindowFrame m_frame;
+  const Compute m_compute;
+  bool m_dragging;
+  wxPoint m_start_pos;
+  wxRect m_start_rect;
+};
+
+/** The caption, moves the window when dragged. */
+class MoveHandle : public wxStaticText {
+public:
+  MoveHandle(wxWindow* parent, const wxString& caption,
+             const WindowFrame& frame);
+
+private:
+  DragHandler m_drag_handler;
+};
+
+/** A close button in the upper left corner and a caption used to move. */
+class TitleRow : public wxPanel {
+public:
+  TitleRow(wxWindow* parent, const wxString& caption, const WindowFrame& frame);
+};
+
+/** Icon in the lower right corner used to resize. */
+class ResizeGrip : public wxStaticBitmap {
+public:
+  /** @param min_size Smallest size user can select. */
+  ResizeGrip(wxWindow* parent, const wxSize& min_size,
+             const WindowFrame& frame);
+
+private:
+  DragHandler m_drag_handler;
+};
+
+#endif  // VDR_TITLE_ROW_H_

@@ -95,6 +95,9 @@ int OCPNMessageBox_PlugIn(wxWindow*, wxString const&, wxString const&, int, int,
 const std::unordered_map<std::string, std::string> GetAttributes(
     DriverHandle handle);
 double PlugInGetDisplaySizeMM();
+double GetOCPNGUIToolScaleFactor_PlugIn(int);
+double GetOCPNGUIToolScaleFactor_PlugIn();
+bool IsTouchInterface_PlugIn();
 std::vector<DriverHandle> GetActiveDrivers();
 
 CommDriverResult WriteCommDriver(

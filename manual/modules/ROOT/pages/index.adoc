@@ -115,6 +115,12 @@ SOG will impact which SOG values are shown when playing fast forwarding.
  - As replay speed gets higher, OpenCPN may not be able to keep up consuming sentences, which depends on the computer CPU, memory, whether other programs are running, how CPN is configured, what charts are displayed, the zoom level, etc. The VDR plugin ensures that the queue does not grow indefinitely by maintaining a max queue size.
 This makes it possible to replay at high speed to get a quick overview.
 * The lower part of the dialog shows the progress.
+* On Android, move the dialogs by dragging the title, and resize them by
+dragging the triangle in the lower right corner. The X in the upper left
+corner closes the dialog. Closing the replay dialog pauses the playback,
+closing the preferences discards the changes.
+* The size of the buttons follows the size of the display and the user
+interface scale set in the OpenCPN options.
 * When recording, the VDR plugin includes all NMEA data available on the
 internal bus in OpenCPN. Even data not recognized or used by OpenCPN
 will be recorded. Everything (almost) in the ToolBar→Connections→NMEA

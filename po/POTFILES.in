@@ -4,3 +4,6 @@ src/vdr_pi_prefs_net.cpp
 src/vdr_pi_prefs.cpp
 src/vdr_network.cpp
 src/vdr_pi_control.cpp
+src/title_row.cpp
+src/record_play_mgr.cpp
+src/dm_replay_mgr.cpp

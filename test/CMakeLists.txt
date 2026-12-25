@@ -25,6 +25,7 @@ set(SRC
     plugin_tests.cpp
     record_tests.cpp
     recording_store_tests.cpp
+    title_row_tests.cpp
     mock_plugin_api.cpp
     mock_plugin_impl.cpp
     ${CMAKE_SOURCE_DIR}/src/vdr_pi_time.cpp
@@ -36,6 +37,7 @@ set(SRC
     ${CMAKE_SOURCE_DIR}/src/icons.cpp
     ${CMAKE_SOURCE_DIR}/src/record_play_mgr.cpp
     ${CMAKE_SOURCE_DIR}/src/dm_replay_mgr.cpp
+    ${CMAKE_SOURCE_DIR}/src/title_row.cpp
 )
 
 add_executable(vdr_tests ${SRC})
