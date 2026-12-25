@@ -79,7 +79,10 @@ int SliderValue(int x, int width, int knob, int min, int max);
 void BindTouchSlider(wxSlider* slider, std::function<void()> on_change,
                      std::function<void()> on_end);
 
-/** On Android, make check boxes and radio buttons as high as the text. */
+/** Size of check boxes and radio buttons which are easy to hit by a finger. */
+int GetIndicatorSize(const wxWindow* window);
+
+/** On Android, make check boxes and radio buttons large enough for a finger. */
 void SetTouchIndicators(wxWindow* window);
 
 /** On Android, make all scroll bars in window wide enough for a finger. */

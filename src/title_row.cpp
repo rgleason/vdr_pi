@@ -72,6 +72,10 @@ int GetRowHeight(const wxWindow* window) {
 
 static int KnobSize(int icon_size) { return icon_size * 8 / 10; }
 
+int GetIndicatorSize(const wxWindow* window) {
+  return std::max(KnobSize(GetIconSize(window)), window->GetCharHeight());
+}
+
 int SliderValue(int x, int width, int knob, int min, int max) {
   if (width <= knob) return min;
   // The center of the knob is always at least half a knob from the sides.
@@ -113,7 +117,7 @@ static QString MakeStyleIcon(const wxString& svg_path, int size, bool enabled) {
 
 void SetTouchIndicators(wxWindow* window) {
 #ifdef __ANDROID__
-  const int size = window->GetCharHeight();
+  const int size = GetIndicatorSize(window);
   QString style;
   auto add = [&](const char* widget, const char* state, const wxString& svg,
                  bool enabled) {
@@ -126,19 +130,20 @@ void SetTouchIndicators(wxWindow* window) {
                  .arg(path);
     return true;
   };
+  bool ok = true;
   for (bool enabled : {true, false}) {
-    if (!add("QCheckBox", "checked", g_svg_check_on, enabled) ||
-        !add("QCheckBox", "unchecked", g_svg_check_off, enabled) ||
-        !add("QRadioButton", "checked", g_svg_radio_on, enabled) ||
-        !add("QRadioButton", "unchecked", g_svg_radio_off, enabled))
-      return;  // Keep the default look
+    ok = ok && add("QCheckBox", "checked", g_svg_check_on, enabled) &&
+         add("QCheckBox", "unchecked", g_svg_check_off, enabled) &&
+         add("QRadioButton", "checked", g_svg_radio_on, enabled) &&
+         add("QRadioButton", "unchecked", g_svg_radio_off, enabled);
   }
+  if (!ok) style.clear();  // Use the default look, but still the large size.
   QWidget* widget = window->GetHandle();
   widget->setStyleSheet(widget->styleSheet() +
                         QString(" QCheckBox, QRadioButton { spacing: %1px; } "
                                 "QCheckBox::indicator, QRadioButton::indicator "
                                 "{ width: %2px; height: %2px; } ")
-                            .arg(size / 3)
+                            .arg(size / 4)
                             .arg(size) +
                         style);
 #endif

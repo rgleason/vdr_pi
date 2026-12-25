@@ -110,10 +110,14 @@ void VdrPrefsDialog::FitTo(const wxSize& available) {
 void VdrPrefsDialog::SetTouchSizes(wxWindow* window, int height) {
   for (wxWindow* child : window->GetChildren()) {
     if (dynamic_cast<TitleRow*>(child)) continue;
-    if (dynamic_cast<wxButton*>(child) || dynamic_cast<wxCheckBox*>(child) ||
-        dynamic_cast<wxRadioButton*>(child) ||
-        dynamic_cast<wxSpinCtrl*>(child) ||
-        dynamic_cast<wxSpinCtrlDouble*>(child)) {
+    if (dynamic_cast<wxCheckBox*>(child) ||
+        dynamic_cast<wxRadioButton*>(child)) {
+      child->InvalidateBestSize();
+      child->SetMinSize(
+          wxSize(child->GetMinSize().x, GetIndicatorSize(this) + 2));
+    } else if (dynamic_cast<wxButton*>(child) ||
+               dynamic_cast<wxSpinCtrl*>(child) ||
+               dynamic_cast<wxSpinCtrlDouble*>(child)) {
       child->InvalidateBestSize();
       child->SetMinSize(wxSize(child->GetMinSize().x, height));
     } else {
