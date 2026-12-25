@@ -55,6 +55,9 @@ Choose between two output formats:
 
 * Raw NMEA: Stores data in original NMEA format.
 * CSV with timestamps: Converts NMEA data to CSV format with added timestamp information.
+The timestamps are in UTC. Version 1.4.03.0 and older stored the local time
+instead although it was marked as UTC (the trailing Z). When such a file is
+replayed the displayed time is the local time of the recording.
 
 == Recording Directory
 Specify the location where VDR files will be stored. Default directory is `/Users/[username]/Documents/VDR`.

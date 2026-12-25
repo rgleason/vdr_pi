@@ -24,9 +24,27 @@
 #include "wx/wx.h"
 #endif
 
+#include "wx/regex.h"
 #include "wx/tokenzr.h"
 
 #include "vdr_pi_time.h"
+
+wxString FormatIsoDateTime(const wxDateTime& ts) {
+  return ts.Format("%Y-%m-%dT%H:%M:%S.%lZ", wxDateTime::UTC);
+}
+
+/** Return days since 1970-01-01, a negative number for dates before that. */
+static long long DaysSinceEpoch(int year, int month, int day) {
+  // Count years from March so that the leap day comes last.
+  if (month <= 2) year -= 1;
+  const long long era = (year >= 0 ? year : year - 399) / 400;
+  const long long year_of_era = year - era * 400;
+  const long long day_of_year =
+      (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+  const long long day_of_era =
+      year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+  return era * 146097 + day_of_era - 719468;
+}
 
 bool TimestampParser::ParseTimeField(const wxString& time_str,
                                      NmeaTimeInfo& info, int& precision) {
@@ -108,18 +126,41 @@ void TimestampParser::ApplyCachedDate(NmeaTimeInfo& info) const {
 
 bool TimestampParser::ParseIso8601Timestamp(const wxString& time_str,
                                             wxDateTime* timestamp) {
-  // Expected format: YYYY-MM-DDThh:mm:ss.sssZ
-  timestamp->Set(static_cast<time_t>(0));
+  // Expected format: YYYY-MM-DDThh:mm:ss[.sss] followed by Z or +hh:mm
+  //
+  // wxDateTime::ParseFormat() is not used since it takes a detour over local
+  // time. This fails for the hour which does not exist in local time when
+  // daylight saving starts.
+  static const wxRegEx kFormat(
+      "^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})"
+      "(\\.([0-9]{1,3}))?(Z|([+-])([0-9]{2}):?([0-9]{2}))$");
+  *timestamp = wxDateTime();
+  if (!kFormat.Matches(time_str)) return false;
+  auto field = [&](int index) {
+    return wxAtoi(kFormat.GetMatch(time_str, index));
+  };
 
-  // Parse the main date/time part using ISO format
-  bool ret = timestamp->ParseFormat(time_str, "%Y-%m-%dT%H:%M:%S.%l%z");
-  if (!ret) {
-    // Try without milliseconds
-    timestamp->SetMillisecond(0);
-    ret = timestamp->ParseFormat(time_str, "%Y-%m-%dT%H:%M:%S%z");
+  const int year = field(1), month = field(2), day = field(3);
+  const int hour = field(4), minute = field(5), second = field(6);
+  if (month < 1 || month > 12 || day < 1 ||
+      day > wxDateTime::GetNumberOfDays(
+                static_cast<wxDateTime::Month>(month - 1), year) ||
+      hour > 23 || minute > 59 || second > 59) {
+    return false;
   }
-  timestamp->MakeUTC();
-  return ret;
+  // Pad to three digits, ".5" is 500 milliseconds.
+  const int millisecond =
+      wxAtoi((kFormat.GetMatch(time_str, 8) + "000").Left(3));
+  int offset = 0;  // Seconds east of UTC
+  if (kFormat.GetMatch(time_str, 9) != "Z") {
+    offset = field(11) * 3600 + field(12) * 60;
+    if (kFormat.GetMatch(time_str, 10) == "-") offset = -offset;
+  }
+
+  const wxLongLong_t seconds = DaysSinceEpoch(year, month, day) * 86400 +
+                               hour * 3600 + minute * 60 + second - offset;
+  *timestamp = wxDateTime(wxLongLong(seconds * 1000 + millisecond));
+  return true;
 }
 
 bool TimestampParser::ParseTimestamp(const wxString& sentence,
@@ -211,11 +252,7 @@ bool TimestampParser::ParseTimestamp(const wxString& sentence,
       time_info.tm.tm_mon, time_info.tm.tm_mday, time_info.tm.tm_hour,
       time_info.tm.tm_min, time_info.tm.tm_sec, time_info.millisecond);
 
-  if (!timestamp.ParseFormat(isoTime, "%Y-%m-%dT%H:%M:%S.%l%z")) {
-    return false;
-  }
-  timestamp.MakeUTC();
-  return true;
+  return ParseIso8601Timestamp(isoTime, &timestamp);
 }
 
 void TimestampParser::SetPrimaryTimeSource(const wxString& talker_id,
