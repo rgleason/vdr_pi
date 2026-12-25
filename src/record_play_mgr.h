@@ -181,6 +181,9 @@ public:
    */
   wxString GetInputFile() const;
 
+  /** Return directory selected for recordings. */
+  wxString GetRecordingDir() const { return m_recording_dir; }
+
   /** Clear current input file reference and close file if open. */
   void ClearInputFile();
 
@@ -289,9 +292,6 @@ private:
 
   /** Get current data format setting for VDR output */
   VdrDataFormat GetDataFormat() const { return m_data_format; }
-
-  /** Get configured recording directory. */
-  wxString GetRecordingDir() const { return m_recording_dir; }
 
   /**
    * Generate filename for new recording based on current UTC time.

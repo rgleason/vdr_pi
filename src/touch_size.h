@@ -27,8 +27,8 @@
 #include <algorithm>
 
 constexpr double kCursorSizeMm = 7.0;  //!< Icon size when using a mouse
-constexpr double kFingerSizeMm = 9.0;  //!< Icon size on touch screens
-constexpr double kMinSizeMm = 7.0;     //!< Never smaller, whatever GUI scale
+constexpr double kFingerSizeMm = 7.0;  //!< Icon size on touch screens
+constexpr double kMinSizeMm = 5.0;     //!< Never smaller, whatever GUI scale
 
 /**
  * Compute display resolution.

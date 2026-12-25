@@ -36,6 +36,7 @@
 #include <wx/aui/aui.h>
 #include <wx/dialog.h>
 #include <wx/panel.h>
+#include <wx/slider.h>
 #include <wx/statbmp.h>
 #include <wx/stattext.h>
 
@@ -52,6 +53,12 @@ constexpr bool kOwnTitleRow = false;
  * window and the GUI scale set by user in OpenCPN.
  */
 int GetIconSize(const wxWindow* window);
+
+/** Height of title row and other things which are wide enough to hit easily. */
+int GetRowHeight(const wxWindow* window);
+
+/** On Android, make the knob of a slider large enough for a finger. */
+void SetTouchSlider(wxSlider* slider, int icon_size);
 
 /** Limit rect so that it's not larger than, and stays within the display. */
 wxRect FitInDisplay(const wxRect& rect, const wxSize& display);
@@ -109,7 +116,7 @@ private:
   DragHandler m_drag_handler;
 };
 
-/** A close button in the upper left corner and a caption used to move. */
+/** A caption used to move and a close button in the upper right corner. */
 class TitleRow : public wxPanel {
 public:
   TitleRow(wxWindow* parent, const wxString& caption, const WindowFrame& frame);

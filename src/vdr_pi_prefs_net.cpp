@@ -19,7 +19,11 @@
 #include <wx/sizer.h>
 #include <wx/statbox.h>
 
+#include "title_row.h"
 #include "vdr_pi_prefs.h"
+
+// Android screens are small, use a more compact layout there.
+static const int kBorder = kOwnTitleRow ? 2 : 5;
 
 ConnectionSettingsPanel::ConnectionSettingsPanel(
     wxWindow* parent, const wxString& title, const ConnectionSettings& settings)
@@ -32,7 +36,7 @@ ConnectionSettingsPanel::ConnectionSettingsPanel(
   m_enable_check->SetValue(settings.enabled);
   m_enable_check->Bind(wxEVT_CHECKBOX,
                        &ConnectionSettingsPanel::OnEnableNetwork, this);
-  sizer->Add(m_enable_check, 0, wxALL, 5);
+  sizer->Add(m_enable_check, 0, wxALL, kBorder);
 
   // Protocol selection
   auto* protocol_sizer = new wxBoxSizer(wxHORIZONTAL);
@@ -47,7 +51,9 @@ ConnectionSettingsPanel::ConnectionSettingsPanel(
 
   protocol_sizer->Add(m_tcp_radio, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
   protocol_sizer->Add(m_udp_radio, 0, wxALIGN_CENTER_VERTICAL);
-  sizer->Add(protocol_sizer, 0, wxALL, 5);
+  auto* settings_sizer =
+      new wxBoxSizer(kOwnTitleRow ? wxHORIZONTAL : wxVERTICAL);
+  settings_sizer->Add(protocol_sizer, 0, wxALL, kBorder);
 
   // Port number
   auto* port_sizer = new wxBoxSizer(wxHORIZONTAL);
@@ -58,7 +64,8 @@ ConnectionSettingsPanel::ConnectionSettingsPanel(
       new wxSpinCtrl(this, wxID_ANY, "", wxDefaultPosition, wxDefaultSize,
                      wxSP_ARROW_KEYS, 1024, 65535, settings.port);
   port_sizer->Add(m_port_ctrl, 0, wxALIGN_CENTER_VERTICAL);
-  sizer->Add(port_sizer, 0, wxALL, 5);
+  settings_sizer->Add(port_sizer, 0, wxALL, kBorder);
+  sizer->Add(settings_sizer);
 
   SetSizer(sizer);
   UpdateControlStates();

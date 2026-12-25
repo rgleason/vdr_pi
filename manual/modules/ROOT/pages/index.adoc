@@ -119,9 +119,13 @@ SOG will impact which SOG values are shown when playing fast forwarding.
 This makes it possible to replay at high speed to get a quick overview.
 * The lower part of the dialog shows the progress.
 * On Android, move the dialogs by dragging the title, and resize them by
-dragging the triangle in the lower right corner. The X in the upper left
+dragging the triangle in the lower right corner. The X in the upper right
 corner closes the dialog. Closing the replay dialog pauses the playback,
 closing the preferences discards the changes.
+* On Android, the folder button shows a list of the files in the `VDR` folder
+in the OpenCPN storage, usually
+`Android/data/org.opencpn.opencpn/files/VDR`. Copy files to this folder,
+for example from a PC, to replay them. Recordings are also stored here.
 * The size of the buttons follows the size of the display and the user
 interface scale set in the OpenCPN options.
 * When recording, the VDR plugin includes all NMEA data available on the

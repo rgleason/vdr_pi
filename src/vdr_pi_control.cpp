@@ -21,6 +21,7 @@
 
 #include <wx/bmpbuttn.h>
 #include <wx/colour.h>
+#include <wx/filename.h>
 #include <wx/gdicmn.h>
 #include <wx/scrolwin.h>
 #include <wx/sizer.h>
@@ -29,6 +30,7 @@
 
 #include "vdr_pi_control.h"
 #include "vdr_pi.h"
+#include "file_list_dialog.h"
 #include "icons.h"
 #include "title_row.h"
 
@@ -126,6 +128,8 @@ void VdrControl::ApplySizes() {
   m_settings_btn->SetMinSize(button_size);
   m_load_btn->SetMinSize(button_size);
   m_play_pause_btn->SetMinSize(button_size);
+  SetTouchSlider(m_progress_slider, m_button_size);
+  SetTouchSlider(m_speed_slider, m_button_size);
   m_settings_btn->SetBitmapLabel(
       GetBitmapFromSVGFile(g_svg_settings, m_svg_size, m_svg_size));
   m_load_btn->SetBitmapLabel(
@@ -158,8 +162,9 @@ void VdrControl::CreateControls() {
   ComputeSizes();
   if (kOwnTitleRow) {
     // User can make the window smaller than its contents, which then scrolls.
+    // Only vertically, a long filename should not push the sliders outside.
     auto* scrolled = new wxScrolledWindow(this);
-    scrolled->SetScrollRate(5, 5);
+    scrolled->SetScrollRate(0, 5);
     scrolled->SetBackgroundColour(GetBackgroundColour());
     m_body = scrolled;
   } else {
@@ -190,12 +195,14 @@ void VdrControl::CreateControls() {
 
   file_sizer->Add(m_load_btn, 0, wxALL, 2);
 
-  m_file_label =
-      new wxStaticText(m_body, wxID_ANY, _("No file loaded"), wxDefaultPosition,
-                       wxDefaultSize, wxST_ELLIPSIZE_START);
-  file_sizer->Add(m_file_label, 1, wxALL | wxEXPAND, 2);
+  m_file_label = new wxStaticText(m_body, wxID_ANY, _("No file loaded"),
+                                  wxDefaultPosition, wxDefaultSize,
+                                  wxST_ELLIPSIZE_START | wxST_NO_AUTORESIZE);
+  // A long filename is cut off instead of making the dialog wider.
+  if (kOwnTitleRow) m_file_label->SetMinSize(wxSize(2 * m_button_size, -1));
+  file_sizer->Add(m_file_label, 1, wxALL | wxALIGN_CENTER_VERTICAL, 2);
 
-  main_sizer->Add(file_sizer, 0, wxALL, 4);
+  main_sizer->Add(file_sizer, 0, wxEXPAND | wxALL, 4);
 
   // Play controls and progress in one row
   auto* control_sizer = new wxBoxSizer(wxHORIZONTAL);
@@ -322,22 +329,52 @@ void VdrControl::UpdateTimeLabel() {
   }
 }
 
+wxString VdrControl::SelectFile() {
+  wxString file;
+  wxString init_directory = "";
+  if (kOwnTitleRow) {
+    // Some OpenCPN versions for Android can only select directories, or return
+    // before the user has selected anything. Hence, use our own list.
+    init_directory = *GetpPrivateApplicationDataLocation();
+    const wxString vdr_dir = init_directory + "/VDR";
+    if (!wxDirExists(vdr_dir)) wxMkdir(vdr_dir);
+    std::vector<PlaybackDir> dirs = {{vdr_dir, "", true},
+                                     {init_directory, "vdr_*", false}};
+    const wxString recording_dir = m_record_play_mgr->GetRecordingDir();
+    for (const char* pattern : {"*.txt", "*.csv", "*.nmea", "*.log"}) {
+      // The default directory contains also logs and more from OpenCPN.
+      if (!wxFileName::DirName(recording_dir)
+               .SameAs(wxFileName::DirName(init_directory)))
+        dirs.push_back({recording_dir, pattern, false});
+    }
+    FileListDialog dialog(GetOCPNCanvasWindow(), FindPlaybackFiles(dirs),
+                          vdr_dir);
+    const int response = dialog.ShowModal();
+    if (response == wxID_OK) return dialog.GetPath();
+    if (response != FileListDialog::kBrowse) return "";
+  }
+  int response = PlatformFileSelectorDialog(GetOCPNCanvasWindow(), &file,
+                                            _("Select Playback File"),
+                                            init_directory, "", "*.*");
+  if (response != wxID_OK) return "";
+  if (file.empty() || !wxFileExists(file)) {
+    OCPNMessageBox_PlugIn(
+        GetOCPNCanvasWindow(),
+        _("OpenCPN did not return any file. Copy it to the VDR folder and "
+          "select it in the list instead."));
+    return "";
+  }
+  return file;
+}
+
 void VdrControl::OnLoadButton(wxCommandEvent& event) {
   // Stop any current playback
   if (m_record_play_mgr->IsPlaying()) {
     StopPlayback();
   }
 
-  wxString file;
-  wxString init_directory = "";
-#ifdef __WXQT__
-  init_directory = *GetpPrivateApplicationDataLocation();
-#endif
-
-  int response = PlatformFileSelectorDialog(GetOCPNCanvasWindow(), &file,
-                                            _("Select Playback File"),
-                                            init_directory, "", "*.*");
-  if (response != wxID_OK) return;
+  const wxString file = SelectFile();
+  if (file.empty()) return;
 
   bool is_vdrfile = DataMonitorReplayMgr::IsVdrFormat(file.ToStdString());
   if (m_record_play_mgr->IsUsingLoopback()) {

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: vdr_pi 1.4.03.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 11:24-0700\n"
+"POT-Creation-Date: 2026-12-25 13:30-0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,7 +17,7 @@ msgstr ""
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/vdr_pi.cpp:123 src/vdr_pi.cpp:160 src/vdr_pi_control.cpp:296
+#: src/vdr_pi.cpp:123 src/vdr_pi.cpp:160 src/vdr_pi_control.cpp:303
 msgid "Voyage Data Recorder"
 msgstr ""
 
@@ -33,131 +33,131 @@ msgid ""
 "by the core's Data Monitor"
 msgstr ""
 
-#: src/vdr_pi_prefs_net.cpp:31
+#: src/vdr_pi_prefs_net.cpp:35
 msgid "Enable network output"
 msgstr ""
 
-#: src/vdr_pi_prefs_net.cpp:39
+#: src/vdr_pi_prefs_net.cpp:43
 msgid "Protocol:"
 msgstr ""
 
-#: src/vdr_pi_prefs_net.cpp:42
+#: src/vdr_pi_prefs_net.cpp:46
 msgid "TCP"
 msgstr ""
 
-#: src/vdr_pi_prefs_net.cpp:44
+#: src/vdr_pi_prefs_net.cpp:48
 msgid "UDP"
 msgstr ""
 
-#: src/vdr_pi_prefs_net.cpp:54
+#: src/vdr_pi_prefs_net.cpp:60
 msgid "Data Port:"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:44
+#: src/vdr_pi_prefs.cpp:48
 msgid "VDR Preferences"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:56 src/vdr_pi_control.cpp:90
+#: src/vdr_pi_prefs.cpp:60 src/vdr_pi_control.cpp:92 src/file_list_dialog.cpp:46
 msgid "Dialog"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:152
+#: src/vdr_pi_prefs.cpp:159
 msgid "Recording"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:153
+#: src/vdr_pi_prefs.cpp:160
 msgid "Replay"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:184
+#: src/vdr_pi_prefs.cpp:191
 msgid "Recording Protocols"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:187 src/vdr_pi_prefs.cpp:367
+#: src/vdr_pi_prefs.cpp:194 src/vdr_pi_prefs.cpp:374
 msgid "NMEA 0183"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:194 src/vdr_pi_prefs.cpp:373
+#: src/vdr_pi_prefs.cpp:201 src/vdr_pi_prefs.cpp:380
 msgid "NMEA 2000"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:201 src/vdr_pi_prefs.cpp:379
+#: src/vdr_pi_prefs.cpp:208 src/vdr_pi_prefs.cpp:386
 msgid "Signal K"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:209
+#: src/vdr_pi_prefs.cpp:216
 msgid "Recording Format"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:213
+#: src/vdr_pi_prefs.cpp:220
 msgid "Raw NMEA"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:215
+#: src/vdr_pi_prefs.cpp:222
 msgid "CSV with timestamps"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:223
+#: src/vdr_pi_prefs.cpp:230
 msgid "Recording Directory"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:228
+#: src/vdr_pi_prefs.cpp:235 src/file_list_dialog.cpp:82
 msgid "Browse..."
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:249
+#: src/vdr_pi_prefs.cpp:256
 msgid "VDR File Management"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:253
+#: src/vdr_pi_prefs.cpp:260
 msgid "Create new VDR file every:"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:264
+#: src/vdr_pi_prefs.cpp:271
 msgid "hours"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:273
+#: src/vdr_pi_prefs.cpp:280
 msgid "Automatic Recording"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:278
+#: src/vdr_pi_prefs.cpp:285
 msgid "Automatically start recording"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:288
+#: src/vdr_pi_prefs.cpp:295
 msgid "When speed over ground exceeds"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:300
+#: src/vdr_pi_prefs.cpp:307
 msgid "knots"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:307
+#: src/vdr_pi_prefs.cpp:314
 msgid "Pause recording after"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:314
+#: src/vdr_pi_prefs.cpp:321
 msgid "minutes below speed threshold"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:330
+#: src/vdr_pi_prefs.cpp:337
 msgid "Replay Method"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:334
+#: src/vdr_pi_prefs.cpp:341
 msgid "NMEA 0183 using internal API"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:338
+#: src/vdr_pi_prefs.cpp:345
 msgid "NMEA 0183 using network connection (UDP/TCP)"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:341
+#: src/vdr_pi_prefs.cpp:348
 msgid "All messages using loopback driver (experimental)"
 msgstr ""
 
-#: src/vdr_pi_prefs.cpp:425
+#: src/vdr_pi_prefs.cpp:432
 msgid "Choose a directory"
 msgstr ""
 
@@ -169,14 +169,14 @@ msgstr ""
 msgid "UDP socket init failed"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:37
+#: src/vdr_pi_control.cpp:39
 msgid ""
 "This file seems to not be recorded by Data Monitor\n"
 "in VDR mode. You might want to change the Replay\n"
 "preferences to better match it "
 msgstr ""
 
-#: src/vdr_pi_control.cpp:43
+#: src/vdr_pi_control.cpp:45
 msgid ""
 "This file seems to be recorded by Data Monitor\n"
 "in VDR mode. You might want to adjust the Replay\n"
@@ -184,96 +184,110 @@ msgid ""
 "play it."
 msgstr ""
 
-#: src/vdr_pi_control.cpp:52 src/vdr_pi_control.cpp:113
-#: src/vdr_pi_control.cpp:430 src/vdr_pi_control.cpp:466
+#: src/vdr_pi_control.cpp:54 src/vdr_pi_control.cpp:115
+#: src/vdr_pi_control.cpp:467 src/vdr_pi_control.cpp:503
 msgid "Stopped"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:63
+#: src/vdr_pi_control.cpp:65
 msgid "File loaded successfully"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:111 src/vdr_pi_control.cpp:194
-#: src/vdr_pi_control.cpp:441
+#: src/vdr_pi_control.cpp:113 src/vdr_pi_control.cpp:198
+#: src/vdr_pi_control.cpp:478
 msgid "No file loaded"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:136 src/vdr_pi_control.cpp:233
-#: src/vdr_pi_control.cpp:321 src/vdr_pi_control.cpp:425
-#: src/vdr_pi_control.cpp:427
+#: src/vdr_pi_control.cpp:140 src/vdr_pi_control.cpp:240
+#: src/vdr_pi_control.cpp:326 src/vdr_pi_control.cpp:328
+#: src/vdr_pi_control.cpp:462 src/vdr_pi_control.cpp:464
 msgid "Date and Time: "
 msgstr ""
 
-#: src/vdr_pi_control.cpp:178
+#: src/vdr_pi_control.cpp:183
 msgid "Settings"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:188
+#: src/vdr_pi_control.cpp:193
 msgid "Load VDR File"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:204
+#: src/vdr_pi_control.cpp:211
 msgid "Start Playback"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:205
+#: src/vdr_pi_control.cpp:212
 msgid "Pause Playback"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:206
+#: src/vdr_pi_control.cpp:213
 msgid "End of File"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:238
+#: src/vdr_pi_control.cpp:245
 msgid "Speed:"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:249
+#: src/vdr_pi_control.cpp:256
 msgid "Status"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:254
+#: src/vdr_pi_control.cpp:261
 msgid "File: "
 msgstr ""
 
-#: src/vdr_pi_control.cpp:262
+#: src/vdr_pi_control.cpp:269
 msgid "Network: "
 msgstr ""
 
-#: src/vdr_pi_control.cpp:271
+#: src/vdr_pi_control.cpp:278
 msgid "Playback: "
 msgstr ""
 
-#: src/vdr_pi_control.cpp:338
+#: src/vdr_pi_control.cpp:357 src/file_list_dialog.cpp:42
 msgid "Select Playback File"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:402
+#: src/vdr_pi_control.cpp:363
+msgid ""
+"OpenCPN did not return any file. Copy it to the VDR folder and select it in "
+"the list instead."
+msgstr ""
+
+#: src/vdr_pi_control.cpp:439
 msgid "End of file"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:409
+#: src/vdr_pi_control.cpp:446
 msgid "Error"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:453
+#: src/vdr_pi_control.cpp:490
 msgid "Playing"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:460
+#: src/vdr_pi_control.cpp:497
 msgid "Paused"
 msgstr ""
 
-#: src/vdr_pi_control.cpp:472
+#: src/vdr_pi_control.cpp:509
 msgid "No file selected"
 msgstr ""
 
-#: src/title_row.cpp:190
+#: src/title_row.cpp:222
 msgid "Close"
 msgstr ""
 
-#: src/title_row.cpp:228
+#: src/title_row.cpp:254
 msgid "Resize"
+msgstr ""
+
+#: src/file_list_dialog.cpp:74
+msgid "Copy files to this folder to make them available:"
+msgstr ""
+
+#: src/file_list_dialog.cpp:80
+msgid "Open"
 msgstr ""
 
 #: src/record_play_mgr.cpp:104
@@ -284,47 +298,47 @@ msgstr ""
 msgid "VDR Play"
 msgstr ""
 
-#: src/record_play_mgr.cpp:751
+#: src/record_play_mgr.cpp:744
 msgid "Stop recording before starting playback."
 msgstr ""
 
-#: src/record_play_mgr.cpp:752 src/record_play_mgr.cpp:795
+#: src/record_play_mgr.cpp:745 src/record_play_mgr.cpp:788
 msgid "VDR Plugin"
 msgstr ""
 
-#: src/record_play_mgr.cpp:794
+#: src/record_play_mgr.cpp:787
 msgid "Stop playback before starting recording."
 msgstr ""
 
-#: src/record_play_mgr.cpp:1083
+#: src/record_play_mgr.cpp:1076
 msgid "No file selected."
 msgstr ""
 
-#: src/record_play_mgr.cpp:1088
+#: src/record_play_mgr.cpp:1081
 msgid "File does not exist."
 msgstr ""
 
-#: src/record_play_mgr.cpp:1096
+#: src/record_play_mgr.cpp:1089
 msgid "File successfully loaded"
 msgstr ""
 
-#: src/record_play_mgr.cpp:1110
+#: src/record_play_mgr.cpp:1103
 msgid "Failed to open file."
 msgstr ""
 
-#: src/record_play_mgr.cpp:1493
+#: src/record_play_mgr.cpp:1486
 msgid "File not open"
 msgstr ""
 
-#: src/record_play_mgr.cpp:1540
+#: src/record_play_mgr.cpp:1533
 msgid "Timestamps not in chronological order"
 msgstr ""
 
-#: src/record_play_mgr.cpp:1618
+#: src/record_play_mgr.cpp:1611
 msgid "Invalid file"
 msgstr ""
 
-#: src/record_play_mgr.cpp:1872
+#: src/record_play_mgr.cpp:1865
 msgid "Failed to open file: "
 msgstr ""
 

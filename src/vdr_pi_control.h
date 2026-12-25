@@ -146,6 +146,9 @@ private:
 
   bool LoadFile(const wxString& current_file);
 
+  /** Let user select a file, return empty string if cancelled. */
+  wxString SelectFile();
+
   /** Compute button, icon and minimum text sizes for current display. */
   void ComputeSizes();
 

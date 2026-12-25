@@ -27,6 +27,8 @@
 
 #ifdef __ANDROID__
 #include <QLabel>
+#include <QString>
+#include <QWidget>
 #include <wx/qt/private/wxQtGesture.h>
 #endif
 
@@ -57,6 +59,30 @@ int GetIconSize(const wxWindow* window) {
                         : 1.0;
   return IconSize(size_mm, PixelsPerMm(pixels, PlugInGetDisplaySizeMM()),
                   user_scale, std::min(display.x, display.y));
+}
+
+int GetRowHeight(const wxWindow* window) {
+  return std::max(GetIconSize(window) * 7 / 10, window->GetCharHeight() + 4);
+}
+
+void SetTouchSlider(wxSlider* slider, int icon_size) {
+#ifdef __ANDROID__
+  const int knob = icon_size * 8 / 10;
+  const int groove = std::max(knob / 5, 4);
+  slider->GetHandle()->setStyleSheet(
+      QString("QSlider::groove:horizontal { border: 1px solid #999999; "
+              "background: #e6e6e6; height: %1px; border-radius: %2px; } "
+              "QSlider::handle:horizontal { border: 1px solid #5c5c5c; "
+              "background: #7cb0e9; width: %3px; margin: -%4px 0; "
+              "border-radius: %5px; } "
+              "QSlider::handle:horizontal:disabled { background: #d3d0cd; }")
+          .arg(groove)
+          .arg(groove / 2)
+          .arg(knob)
+          .arg((knob - groove) / 2)
+          .arg(knob / 2));
+  slider->SetMinSize(wxSize(3 * knob, knob + 4));
+#endif
 }
 
 wxRect FitInDisplay(const wxRect& rect, const wxSize& display) {
@@ -180,23 +206,23 @@ MoveHandle::MoveHandle(wxWindow* parent, const wxString& caption,
 TitleRow::TitleRow(wxWindow* parent, const wxString& caption,
                    const WindowFrame& frame)
     : wxPanel(parent) {
-  const int size = GetIconSize(this);
+  const wxSize button_size(GetIconSize(this), GetRowHeight(this));
   auto* sizer = new wxBoxSizer(wxHORIZONTAL);
-
-  auto* button =
-      new wxBitmapButton(this, wxID_ANY, LoadSvgIcon(g_svg_close, size),
-                         wxDefaultPosition, wxSize(size, size), wxBU_EXACTFIT);
-  button->SetMinSize(wxSize(size, size));
-  button->SetToolTip(_("Close"));
-  auto close = frame.close;
-  button->Bind(wxEVT_BUTTON, [close](wxCommandEvent&) { close(); });
-  sizer->Add(button, 0, wxALIGN_CENTER_VERTICAL);
 
   // The complete height can be dragged. A long caption should not make the
   // window wider.
   auto* handle = new MoveHandle(this, caption, frame);
-  handle->SetMinSize(wxSize(2 * size, size));
-  sizer->Add(handle, 1, wxEXPAND | wxLEFT, 5);
+  handle->SetMinSize(wxSize(2 * button_size.x, button_size.y));
+  sizer->Add(handle, 1, wxEXPAND | wxRIGHT, 5);
+
+  auto* button = new wxBitmapButton(
+      this, wxID_ANY, LoadSvgIcon(g_svg_close, button_size.y * 8 / 10),
+      wxDefaultPosition, button_size, wxBU_EXACTFIT);
+  button->SetMinSize(button_size);
+  button->SetToolTip(_("Close"));
+  auto close = frame.close;
+  button->Bind(wxEVT_BUTTON, [close](wxCommandEvent&) { close(); });
+  sizer->Add(button, 0, wxALIGN_CENTER_VERTICAL);
   SetSizer(sizer);
 }
 

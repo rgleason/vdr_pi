@@ -15,14 +15,14 @@ TEST(TouchSizeTests, PixelsPerMm) {
 TEST(TouchSizeTests, IconSizeFollowsResolution) {
   EXPECT_EQ(IconSize(kCursorSizeMm, 4, 1.0, 1080), 28);
   EXPECT_EQ(IconSize(kCursorSizeMm, 8, 1.0, 2160), 56);
-  EXPECT_EQ(IconSize(kFingerSizeMm, 16, 1.0, 1080), 144);
+  EXPECT_EQ(IconSize(kFingerSizeMm, 16, 1.0, 1080), 112);
 }
 
 TEST(TouchSizeTests, IconSizeFollowsUserScale) {
-  EXPECT_EQ(IconSize(kFingerSizeMm, 10, 1.5, 1080), 135);
+  EXPECT_EQ(IconSize(kFingerSizeMm, 10, 1.5, 1080), 105);
   // Never below the minimum
-  EXPECT_EQ(IconSize(kFingerSizeMm, 10, 0.5, 1080), 70);
-  EXPECT_EQ(IconSize(kFingerSizeMm, 10, 0, 1080), 90);
+  EXPECT_EQ(IconSize(kFingerSizeMm, 10, 0.5, 1080), 50);
+  EXPECT_EQ(IconSize(kFingerSizeMm, 10, 0, 1080), 70);
 }
 
 TEST(TouchSizeTests, IconSizeLimitedByDisplay) {
