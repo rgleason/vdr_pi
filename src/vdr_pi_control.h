@@ -107,21 +107,24 @@ private:
    *
    * Updates playback timing when speed multiplier changes.
    */
-  void OnSpeedSliderUpdated(wxCommandEvent& event);
+  void OnSpeedSliderUpdated();
+
+  /** Show current speed, used if the slider does not. */
+  void UpdateSpeedLabel();
 
   /**
    * Handle progress slider dragging.
    *
    * Temporarily pauses playback while user drags position slider.
    */
-  void OnProgressSliderUpdated(wxScrollWinEvent& event);
+  void OnProgressSliderUpdated();
 
   /**
    * Handle progress slider release.
    *
    * Seeks to new position and resumes playback if previously playing.
    */
-  void OnProgressSliderEndDrag(wxScrollEvent& event);
+  void OnProgressSliderEndDrag();
 
   /** Handle data format selection changes. */
   void OnDataFormatRadioButton(wxCommandEvent& event);
@@ -173,6 +176,7 @@ private:
 
   wxSlider* m_speed_slider;     //!< Slider control for playback speed
   wxSlider* m_progress_slider;  //!< Slider control for playback position
+  wxStaticText* m_speed_label;  //!< Label showing playback speed
   wxStaticText* m_file_label;   //!< Label showing current filename
   wxStaticText* m_time_label;   //!< Label showing current timestamp
   std::shared_ptr<RecordPlayMgr> m_record_play_mgr;

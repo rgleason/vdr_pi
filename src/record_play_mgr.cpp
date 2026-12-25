@@ -625,6 +625,8 @@ void RecordPlayMgr::Notify() {
 
     if (m_istream.Eof() && line.IsEmpty()) {
       m_at_file_end = true;
+      // Send also the last ones, usually less than a complete batch.
+      FlushSentenceBuffer();
       PausePlayback();
       if (m_control_gui) {
         m_control_gui->UpdateControls();
@@ -749,11 +751,8 @@ void RecordPlayMgr::OnToolbarToolCallback(int id) {
     // Check if the toolbar button is being toggled off
     // if (m_callbacks.get_control()) {
     if (control_pane.IsShown()) {
-      // Stop any active playback
-      if (m_timer->IsRunning()) {
-        m_timer->Stop();
-        m_istream.Close();
-      }
+      // Pause any active playback
+      if (IsPlaying()) PausePlayback();
 
       // Hide control window
       control_pane.Hide();
@@ -1092,11 +1091,11 @@ void RecordPlayMgr::StartPlayback(wxString& file_status) {
     return;
   }
 
-  // Reset end-of-file state when starting playback
+  // Start from the beginning if at the end or stopped, otherwise continue
+  // from the position where playback was paused or which user has selected.
+  const bool from_start =
+      m_at_file_end || !m_istream.IsOpened() || m_istream.Eof();
   m_at_file_end = false;
-
-  // Always adjust base time when starting playback, whether from pause or seek
-  AdjustPlaybackBaseTime();
 
   if (!m_istream.IsOpened()) {
     if (!m_istream.Open(m_input_file)) {
@@ -1105,6 +1104,13 @@ void RecordPlayMgr::StartPlayback(wxString& file_status) {
       return;
     }
   }
+  if (from_start) {
+    m_istream.GoToLine(-1);
+    m_current_timestamp = m_first_timestamp;
+    m_sentence_buffer.clear();
+  }
+  // Always adjust base time when starting playback, whether from pause or seek
+  AdjustPlaybackBaseTime();
   m_messages_dropped = false;
   m_playing = true;
 
@@ -1124,8 +1130,6 @@ void RecordPlayMgr::StartPlayback(wxString& file_status) {
       "Start playback from file: %s. Progress: %.2f. Has timestamps: %d",
       m_input_file, GetProgressFraction(), m_has_timestamps);
   // Process first line immediately.
-  m_istream.GoToLine(-1);
-
   Notify();
 }
 
@@ -1695,7 +1699,8 @@ bool RecordPlayMgr::SeekToFraction(double fraction) {
   if (!HasValidTimestamps()) {
     int total_lines = m_istream.GetLineCount();
     if (total_lines > 0) {
-      int target_line = static_cast<int>(fraction * total_lines);
+      int target_line =
+          std::min(static_cast<int>(fraction * total_lines), total_lines - 1);
       m_istream.GoToLine(target_line);
       return true;
     }
@@ -1866,10 +1871,20 @@ bool RecordPlayMgr::LoadFile(const wxString& filename, wxString* error) {
     }
     return false;
   }
+  m_istream.GoToLine(-1);
+  m_sentence_buffer.clear();
   return true;
 }
 
 void RecordPlayMgr::SetToolbarToolStatus() {
-  SetToolbarItemState(m_tb_item_id_play, IsPlaying());
+  // The play button opens and closes the control window, reflect that.
+  wxAuiManager* mgr = GetFrameAuiManager();
+  bool is_shown = false;
+  if (mgr) {
+    // A pane which does not exist, as during startup, claims to be shown.
+    const wxAuiPaneInfo& pane = mgr->GetPane(kControlWinName);
+    is_shown = pane.IsOk() && pane.IsShown();
+  }
+  SetToolbarItemState(m_tb_item_id_play, is_shown || IsPlaying());
   SetToolbarItemState(m_tb_item_id_record, IsRecording());
 }

@@ -16,12 +16,17 @@
  **************************************************************************/
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 #include "title_row.h"
 
 #include <wx/bmpbuttn.h>
 #include <wx/display.h>
+#include <wx/filename.h>
+#include <wx/image.h>
+#include <wx/log.h>
+#include <wx/math.h>
 #include <wx/sizer.h>
 #include <wx/utils.h>
 
@@ -65,9 +70,83 @@ int GetRowHeight(const wxWindow* window) {
   return std::max(GetIconSize(window) * 7 / 10, window->GetCharHeight() + 4);
 }
 
+static int KnobSize(int icon_size) { return icon_size * 8 / 10; }
+
+int SliderValue(int x, int width, int knob, int min, int max) {
+  if (width <= knob) return min;
+  // The center of the knob is always at least half a knob from the sides.
+  const double fraction = (x - knob / 2.0) / (width - knob);
+  return min + wxRound(std::max(0.0, std::min(fraction, 1.0)) * (max - min));
+}
+
+void BindTouchSlider(wxSlider* slider, std::function<void()> on_change,
+                     std::function<void()> on_end) {
+  auto move = [=](wxPoint pos) {
+    if (!slider->IsEnabled()) return;
+    const int value = SliderValue(
+        slider->ScreenToClient(pos).x, slider->GetClientSize().x,
+        KnobSize(GetIconSize(slider)), slider->GetMin(), slider->GetMax());
+    if (value == slider->GetValue()) return;
+    slider->SetValue(value);
+    on_change();
+  };
+  BindDrag(slider, move, move, std::move(on_end));
+}
+
+#ifdef __ANDROID__
+/** Render SVG as a PNG file, required by Qt style sheets. */
+static QString MakeStyleIcon(const wxString& svg_path, int size, bool enabled) {
+  wxFileName name(svg_path);
+  const wxString dir = *GetpPrivateApplicationDataLocation() + "/vdr_icons";
+  if (!wxDirExists(dir)) wxMkdir(dir);
+  name.SetPath(dir);
+  name.SetFullName(name.GetName() + (enabled ? "" : "_disabled") + ".png");
+  wxImage image = GetBitmapFromSVGFile(svg_path, size, size).ConvertToImage();
+  if (!enabled && image.IsOk()) image = image.ConvertToDisabled(200);
+  if (!image.IsOk() || !image.SaveFile(name.GetFullPath(), wxBITMAP_TYPE_PNG)) {
+    wxLogWarning("VDR: cannot create icon %s", name.GetFullPath());
+    return "";
+  }
+  return QString::fromUtf8(name.GetFullPath().ToUTF8().data());
+}
+#endif
+
+void SetTouchIndicators(wxWindow* window) {
+#ifdef __ANDROID__
+  const int size = window->GetCharHeight();
+  QString style;
+  auto add = [&](const char* widget, const char* state, const wxString& svg,
+                 bool enabled) {
+    const QString path = MakeStyleIcon(svg, size, enabled);
+    if (path.isEmpty()) return false;
+    style += QString("%1::indicator:%2%3 { image: url(\"%4\"); } ")
+                 .arg(widget)
+                 .arg(state)
+                 .arg(enabled ? "" : ":disabled")
+                 .arg(path);
+    return true;
+  };
+  for (bool enabled : {true, false}) {
+    if (!add("QCheckBox", "checked", g_svg_check_on, enabled) ||
+        !add("QCheckBox", "unchecked", g_svg_check_off, enabled) ||
+        !add("QRadioButton", "checked", g_svg_radio_on, enabled) ||
+        !add("QRadioButton", "unchecked", g_svg_radio_off, enabled))
+      return;  // Keep the default look
+  }
+  QWidget* widget = window->GetHandle();
+  widget->setStyleSheet(widget->styleSheet() +
+                        QString(" QCheckBox, QRadioButton { spacing: %1px; } "
+                                "QCheckBox::indicator, QRadioButton::indicator "
+                                "{ width: %2px; height: %2px; } ")
+                            .arg(size / 3)
+                            .arg(size) +
+                        style);
+#endif
+}
+
 void SetTouchSlider(wxSlider* slider, int icon_size) {
 #ifdef __ANDROID__
-  const int knob = icon_size * 8 / 10;
+  const int knob = KnobSize(icon_size);
   const int groove = std::max(knob / 5, 4);
   slider->GetHandle()->setStyleSheet(
       QString("QSlider::groove:horizontal { border: 1px solid #999999; "
@@ -151,61 +230,73 @@ static wxBitmap LoadSvgIcon(const wxString& svg_path, int size) {
   return GetBitmapFromSVGFile(svg_path, svg_size, svg_size);
 }
 
-DragHandler::DragHandler(wxWindow* handle, WindowFrame frame, Compute compute)
-    : m_handle(handle),
-      m_frame(std::move(frame)),
-      m_compute(std::move(compute)),
-      m_dragging(false) {
-  auto on_mouse = [this](wxMouseEvent& ev) { OnMouse(ev); };
-  handle->Bind(wxEVT_LEFT_DOWN, on_mouse);
-  handle->Bind(wxEVT_LEFT_UP, on_mouse);
-  handle->Bind(wxEVT_MOTION, on_mouse);
-  handle->Bind(wxEVT_MOUSE_CAPTURE_LOST,
-               [this](wxMouseCaptureLostEvent&) { m_dragging = false; });
+void BindDrag(wxWindow* window, std::function<void(wxPoint)> on_start,
+              std::function<void(wxPoint)> on_drag,
+              std::function<void()> on_end) {
+  auto dragging = std::make_shared<bool>(false);
+  auto start = [=](const wxPoint& pos) {
+    *dragging = true;
+    on_start(pos);
+  };
+  auto drag = [=](const wxPoint& pos) {
+    if (*dragging) on_drag(pos);
+  };
+  auto end = [=] {
+    if (*dragging) on_end();
+    *dragging = false;
+  };
+  auto on_mouse = [=](wxMouseEvent& event) {
+    // The window might move while dragging, only screen coordinates are useful.
+    const wxPoint pos = window->ClientToScreen(event.GetPosition());
+    if (event.LeftDown() || event.LeftDClick()) {
+      start(pos);
+#ifndef __WXQT__  // Qt does this by itself
+      if (!window->HasCapture()) window->CaptureMouse();
+#endif
+    } else if (event.LeftUp()) {
+      if (window->HasCapture()) window->ReleaseMouse();
+      end();
+    } else if (event.LeftIsDown()) {
+      drag(pos);
+    }
+  };
+  window->Bind(wxEVT_LEFT_DOWN, on_mouse);
+  window->Bind(wxEVT_LEFT_DCLICK, on_mouse);
+  window->Bind(wxEVT_LEFT_UP, on_mouse);
+  window->Bind(wxEVT_MOTION, on_mouse);
+  window->Bind(wxEVT_MOUSE_CAPTURE_LOST,
+               [=](wxMouseCaptureLostEvent&) { end(); });
 #ifdef __ANDROID__
   // Depending on Qt a finger is seen either as a gesture or as a mouse. Both
   // use the same screen coordinates, so it does no harm if both show up.
-  handle->GetHandle()->setAttribute(Qt::WA_AcceptTouchEvents);
-  handle->GetHandle()->grabGesture(Qt::PanGesture);
-  auto on_pan = [this](wxEvent& ev) {
+  window->GetHandle()->setAttribute(Qt::WA_AcceptTouchEvents);
+  window->GetHandle()->grabGesture(Qt::PanGesture);
+  auto on_pan = [=](wxEvent& ev) {
     auto& pan = static_cast<wxQT_PanGestureEvent&>(ev);
     if (pan.GetState() == GestureStarted)
-      StartDrag(pan.GetCursorPos());
+      start(pan.GetCursorPos());
     else if (pan.GetState() == GestureUpdated)
-      DragTo(pan.GetCursorPos());
+      drag(pan.GetCursorPos());
     else
-      m_dragging = false;
+      end();
   };
-  handle->Bind(wxEventTypeTag<wxEvent>(wxEVT_QT_PANGESTURE), on_pan);
+  window->Bind(wxEventTypeTag<wxEvent>(wxEVT_QT_PANGESTURE), on_pan);
 #endif
 }
 
-void DragHandler::StartDrag(const wxPoint& pos) {
-  m_dragging = true;
-  m_start_pos = pos;
-  m_start_rect = m_frame.get_rect();
-}
-
-void DragHandler::DragTo(const wxPoint& pos) {
-  if (!m_dragging) return;
-  const wxRect rect = m_compute(m_start_rect, pos - m_start_pos);
-  if (rect != m_frame.get_rect()) m_frame.set_rect(rect);
-}
-
-void DragHandler::OnMouse(wxMouseEvent& event) {
-  // The window moves while dragging, only screen coordinates are useful.
-  const wxPoint pos = m_handle->ClientToScreen(event.GetPosition());
-  if (event.LeftDown()) {
-    StartDrag(pos);
-#ifndef __WXQT__  // Qt does this by itself
-    if (!m_handle->HasCapture()) m_handle->CaptureMouse();
-#endif
-  } else if (event.LeftUp()) {
-    m_dragging = false;
-    if (m_handle->HasCapture()) m_handle->ReleaseMouse();
-  } else if (event.LeftIsDown()) {
-    DragTo(pos);
-  }
+DragHandler::DragHandler(wxWindow* handle, WindowFrame frame, Compute compute)
+    : m_frame(std::move(frame)), m_compute(std::move(compute)) {
+  BindDrag(
+      handle,
+      [this](wxPoint pos) {
+        m_start_pos = pos;
+        m_start_rect = m_frame.get_rect();
+      },
+      [this](wxPoint pos) {
+        const wxRect rect = m_compute(m_start_rect, pos - m_start_pos);
+        if (rect != m_frame.get_rect()) m_frame.set_rect(rect);
+      },
+      [] {});
 }
 
 MoveHandle::MoveHandle(wxWindow* parent, const wxString& caption,

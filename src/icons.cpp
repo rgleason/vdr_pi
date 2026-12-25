@@ -30,6 +30,10 @@ wxString g_svg_pause_circle;
 wxString g_svg_stop_circle;
 wxString g_svg_close;
 wxString g_svg_resize;
+wxString g_svg_check_on;
+wxString g_svg_check_off;
+wxString g_svg_radio_on;
+wxString g_svg_radio_off;
 
 void InitializeImages() {
   wxString tmp_path = GetPluginDataDir("vdr_pi");
@@ -78,6 +82,18 @@ void InitializeImages() {
 
   fn.SetFullName("vdr_resize.svg");
   g_svg_resize = fn.GetFullPath();
+
+  fn.SetFullName("vdr_check_on.svg");
+  g_svg_check_on = fn.GetFullPath();
+
+  fn.SetFullName("vdr_check_off.svg");
+  g_svg_check_off = fn.GetFullPath();
+
+  fn.SetFullName("vdr_radio_on.svg");
+  g_svg_radio_on = fn.GetFullPath();
+
+  fn.SetFullName("vdr_radio_off.svg");
+  g_svg_radio_off = fn.GetFullPath();
 
   wxLogMessage("Loading toolbar icon: " + g_svg_record_toggled);
 }

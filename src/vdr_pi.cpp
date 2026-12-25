@@ -83,12 +83,26 @@ int VdrPi::Init() {
   m_auimgr->Update();
   m_record_play_mgr->SetControlGui(m_vdr_control);
   m_record_play_mgr->Init();
+  m_auimgr->Bind(wxEVT_AUI_PANE_CLOSE, &VdrPi::OnPaneClose, this);
 
   return (WANTS_TOOLBAR_CALLBACK | INSTALLS_TOOLBAR_TOOL | WANTS_CONFIG |
           WANTS_NMEA_SENTENCES | WANTS_AIS_SENTENCES | WANTS_PREFERENCES);
 }
 
+void VdrPi::OnPaneClose(wxAuiManagerEvent& event) {
+  event.Skip();
+  if (!event.GetPane() || event.GetPane()->name != kControlWinName) return;
+  // The window is still open here.
+  if (m_vdr_control) {
+    m_vdr_control->CallAfter([mgr = m_record_play_mgr] {
+      if (mgr) mgr->SetToolbarToolStatus();
+    });
+  }
+}
+
 bool VdrPi::DeInit() {
+  if (m_auimgr)
+    m_auimgr->Unbind(wxEVT_AUI_PANE_CLOSE, &VdrPi::OnPaneClose, this);
   if (m_vdr_control) {
     m_auimgr->DetachPane(m_vdr_control);
     m_vdr_control->Close();

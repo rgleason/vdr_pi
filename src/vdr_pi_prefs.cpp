@@ -61,6 +61,7 @@ VdrPrefsDialog::VdrPrefsDialog(
   if (font && font->IsOk()) SetFont(*font);
 
   CreateControls();
+  SetTouchIndicators(this);
   if (kOwnTitleRow) SetTouchSizes(this, GetRowHeight(this));
   SetTouchScrollBars(this);
 
@@ -113,6 +114,7 @@ void VdrPrefsDialog::SetTouchSizes(wxWindow* window, int height) {
         dynamic_cast<wxRadioButton*>(child) ||
         dynamic_cast<wxSpinCtrl*>(child) ||
         dynamic_cast<wxSpinCtrlDouble*>(child)) {
+      child->InvalidateBestSize();
       child->SetMinSize(wxSize(child->GetMinSize().x, height));
     } else {
       SetTouchSizes(child, height);

@@ -57,8 +57,30 @@ int GetIconSize(const wxWindow* window);
 /** Height of title row and other things which are wide enough to hit easily. */
 int GetRowHeight(const wxWindow* window);
 
+/**
+ * Invoke callbacks when user drags in window using a finger or the mouse.
+ * Positions are in screen coordinates since the window itself might move.
+ */
+void BindDrag(wxWindow* window, std::function<void(wxPoint)> on_start,
+              std::function<void(wxPoint)> on_drag,
+              std::function<void()> on_end);
+
 /** On Android, make the knob of a slider large enough for a finger. */
 void SetTouchSlider(wxSlider* slider, int icon_size);
+
+/** Return slider value when the knob is at position x in a slider. */
+int SliderValue(int x, int width, int knob, int min, int max);
+
+/**
+ * Let user tap or drag anywhere in slider to move the knob there.
+ * @param on_change Called when user has changed the value
+ * @param on_end Called when user releases the knob.
+ */
+void BindTouchSlider(wxSlider* slider, std::function<void()> on_change,
+                     std::function<void()> on_end);
+
+/** On Android, make check boxes and radio buttons as high as the text. */
+void SetTouchIndicators(wxWindow* window);
 
 /** On Android, make all scroll bars in window wide enough for a finger. */
 void SetTouchScrollBars(wxWindow* window);
@@ -97,14 +119,8 @@ public:
   DragHandler& operator=(const DragHandler&) = delete;
 
 private:
-  void StartDrag(const wxPoint& pos);
-  void DragTo(const wxPoint& pos);
-  void OnMouse(wxMouseEvent& event);
-
-  wxWindow* const m_handle;
   const WindowFrame m_frame;
   const Compute m_compute;
-  bool m_dragging;
   wxPoint m_start_pos;
   wxRect m_start_rect;
 };

@@ -33,6 +33,7 @@ set(SRC
     time_tests.cpp
     plugin_tests.cpp
     record_tests.cpp
+    playback_control_tests.cpp
     playback_files_tests.cpp
     recording_store_tests.cpp
     title_row_tests.cpp

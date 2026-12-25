@@ -41,3 +41,15 @@ TEST(FitInDisplayTests, KeepsWindowOnDisplay) {
   EXPECT_EQ(FitInDisplay(wxRect(500, 100, 900, 400), wxSize(600, 1000)),
             wxRect(0, 100, 600, 400));
 }
+
+TEST(SliderValueTests, CoversCompleteRange) {
+  // Width 220 and knob 20: the center of the knob goes from 10 to 210.
+  EXPECT_EQ(SliderValue(10, 220, 20, 1, 1000), 1);
+  EXPECT_EQ(SliderValue(110, 220, 20, 0, 1000), 500);
+  EXPECT_EQ(SliderValue(210, 220, 20, 1, 1000), 1000);
+  // Outside the slider
+  EXPECT_EQ(SliderValue(-50, 220, 20, 1, 1000), 1);
+  EXPECT_EQ(SliderValue(500, 220, 20, 1, 1000), 1000);
+  // Too small
+  EXPECT_EQ(SliderValue(5, 10, 20, 1, 1000), 1);
+}

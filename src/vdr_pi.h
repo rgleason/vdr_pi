@@ -129,6 +129,9 @@ public:
 private:
   std::shared_ptr<RecordPlayMgr> m_record_play_mgr;
   VdrControl* m_vdr_control;
+  /** Update toolbar when user closes the control window. */
+  void OnPaneClose(wxAuiManagerEvent& event);
+
   wxAuiManager* m_auimgr;
   wxBitmap m_panel_bitmap;
 

@@ -150,9 +150,25 @@ void VdrControl::ApplySizes() {
     wxSize body_size = m_body->GetSizer()->GetMinSize();
     body_size.DecTo(wxSize(display.x, display.y - 3 * m_button_size));
     m_body->SetMinSize(body_size);
+    // Qt does not show the value of a slider, do it here. Avoid that the
+    // slider moves when the number of digits changes.
+    m_speed_label->SetMinSize(
+        wxSize(m_speed_label->GetTextExtent(_("Speed:") + " 1000x").x, -1));
+    // Long messages should be cut off rather than push the sliders outside.
+    for (wxStaticText* label :
+         {m_file_status_lbl, m_network_status_lbl, m_playback_status_lbl})
+      label->SetMinSize(wxSize(m_button_size, label->GetCharHeight()));
     m_body->FitInside();
   }
+  UpdateSpeedLabel();
   GetSizer()->Fit(this);
+  // From now on follow the width of the window, whatever size it is given.
+  if (m_body != this) {
+    m_body->GetSizer()->SetMinSize(wxSize(0, 0));
+    m_body->SetVirtualSize(1, m_body->GetSizer()->GetMinSize().y);
+    // Qt might show the scroll bar, making the window narrower, afterwards.
+    m_body->CallAfter([this] { m_body->Layout(); });
+  }
 }
 
 void VdrControl::CreateControls() {
@@ -225,14 +241,32 @@ void VdrControl::CreateControls() {
   m_progress_slider =
       new wxSlider(m_body, wxID_ANY, 0, 0, 1000, wxDefaultPosition,
                    wxDefaultSize, wxSL_HORIZONTAL | wxSL_BOTTOM);
-  m_progress_slider->Bind(
-      wxEVT_SCROLLWIN_THUMBTRACK,
-      [&](wxScrollWinEvent& ev) { OnProgressSliderUpdated(ev); });
-  m_progress_slider->Bind(
-      wxEVT_SCROLLWIN_THUMBRELEASE,
-      [&](wxScrollWinEvent& ev) { OnProgressSliderUpdated(ev); });
+  if (kOwnTitleRow) {
+    BindTouchSlider(
+        m_progress_slider, [&] { OnProgressSliderUpdated(); },
+        [&] { OnProgressSliderEndDrag(); });
+  } else {
+    m_progress_slider->Bind(wxEVT_SCROLL_THUMBTRACK, [&](wxScrollEvent& ev) {
+      OnProgressSliderUpdated();
+      ev.Skip();
+    });
+    // Released after dragging, clicked beside the knob or using keyboard.
+    auto on_moved = [&](wxScrollEvent& ev) {
+      OnProgressSliderUpdated();
+      OnProgressSliderEndDrag();
+      ev.Skip();
+    };
+    m_progress_slider->Bind(wxEVT_SCROLL_THUMBRELEASE, on_moved);
+    m_progress_slider->Bind(wxEVT_SCROLL_TOP, on_moved);
+    m_progress_slider->Bind(wxEVT_SCROLL_BOTTOM, on_moved);
+    m_progress_slider->Bind(wxEVT_SCROLL_LINEUP, on_moved);
+    m_progress_slider->Bind(wxEVT_SCROLL_LINEDOWN, on_moved);
+    m_progress_slider->Bind(wxEVT_SCROLL_PAGEUP, on_moved);
+    m_progress_slider->Bind(wxEVT_SCROLL_PAGEDOWN, on_moved);
+  }
 
-  control_sizer->Add(m_progress_slider, 1, wxALIGN_CENTER_VERTICAL, 0);
+  control_sizer->Add(m_progress_slider, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT,
+                     kOwnTitleRow ? 2 * GetCharWidth() : 0);
   main_sizer->Add(control_sizer, 0, wxEXPAND | wxALL, 4);
 
   // Time label, below the scrolled part if there is one.
@@ -242,14 +276,18 @@ void VdrControl::CreateControls() {
 
   // Speed control
   auto* speed_sizer = new wxBoxSizer(wxHORIZONTAL);
-  speed_sizer->Add(new wxStaticText(m_body, wxID_ANY, _("Speed:")), 0,
-                   wxALIGN_CENTER_VERTICAL | wxRIGHT, 3);
+  m_speed_label = new wxStaticText(m_body, wxID_ANY, _("Speed:"));
+  speed_sizer->Add(m_speed_label, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 3);
   m_speed_slider =
       new wxSlider(m_body, wxID_ANY, 1, 1, 1000, wxDefaultPosition,
                    wxDefaultSize, wxSL_HORIZONTAL | wxSL_VALUE_LABEL);
-  m_speed_slider->Bind(wxEVT_SLIDER,
-                       [&](wxCommandEvent& ev) { OnSpeedSliderUpdated(ev); });
-  speed_sizer->Add(m_speed_slider, 1, wxALL | wxEXPAND, 0);
+  if (kOwnTitleRow)
+    BindTouchSlider(m_speed_slider, [&] { OnSpeedSliderUpdated(); }, [] {});
+  else
+    m_speed_slider->Bind(wxEVT_SLIDER,
+                         [&](wxCommandEvent&) { OnSpeedSliderUpdated(); });
+  speed_sizer->Add(m_speed_slider, 1, wxRIGHT | wxEXPAND,
+                   kOwnTitleRow ? 2 * GetCharWidth() : 0);
   main_sizer->Add(speed_sizer, 0, wxEXPAND | wxALL, 4);
 
   // Add status panel
@@ -260,7 +298,9 @@ void VdrControl::CreateControls() {
   auto* file_status_sizer = new wxBoxSizer(wxHORIZONTAL);
   file_status_sizer->Add(new wxStaticText(m_body, wxID_ANY, _("File: ")), 0,
                          wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
-  m_file_status_lbl = new wxStaticText(m_body, wxID_ANY, "");
+  m_file_status_lbl =
+      new wxStaticText(m_body, wxID_ANY, "", wxDefaultPosition, wxDefaultSize,
+                       kOwnTitleRow ? wxST_NO_AUTORESIZE : 0);
   file_status_sizer->Add(m_file_status_lbl, 1, wxALIGN_CENTER_VERTICAL);
   status_sizer->Add(file_status_sizer, 0, wxEXPAND | wxALL, 5);
 
@@ -268,7 +308,9 @@ void VdrControl::CreateControls() {
   auto* network_status_sizer = new wxBoxSizer(wxHORIZONTAL);
   network_status_sizer->Add(new wxStaticText(m_body, wxID_ANY, _("Network: ")),
                             0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
-  m_network_status_lbl = new wxStaticText(m_body, wxID_ANY, "");
+  m_network_status_lbl =
+      new wxStaticText(m_body, wxID_ANY, "", wxDefaultPosition, wxDefaultSize,
+                       kOwnTitleRow ? wxST_NO_AUTORESIZE : 0);
   network_status_sizer->Add(m_network_status_lbl, 1, wxALIGN_CENTER_VERTICAL);
   status_sizer->Add(network_status_sizer, 0, wxEXPAND | wxALL, 5);
 
@@ -277,7 +319,9 @@ void VdrControl::CreateControls() {
   playback_status_sizer->Add(
       new wxStaticText(m_body, wxID_ANY, _("Playback: ")), 0,
       wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
-  m_playback_status_lbl = new wxStaticText(m_body, wxID_ANY, "");
+  m_playback_status_lbl =
+      new wxStaticText(m_body, wxID_ANY, "", wxDefaultPosition, wxDefaultSize,
+                       kOwnTitleRow ? wxST_NO_AUTORESIZE : 0);
   playback_status_sizer->Add(m_playback_status_lbl, 1, wxALIGN_CENTER_VERTICAL);
   status_sizer->Add(playback_status_sizer, 0, wxEXPAND | wxALL, 5);
 
@@ -314,10 +358,17 @@ void VdrControl::ClosePane() {
   m_record_play_mgr->SetToolbarToolStatus();
 }
 
+void VdrControl::UpdateSpeedLabel() {
+  if (kOwnTitleRow)
+    m_speed_label->SetLabel(
+        _("Speed:") + wxString::Format(" %dx", m_speed_slider->GetValue()));
+}
+
 void VdrControl::SetSpeedMultiplier(int value) {
   value = std::max(value, m_speed_slider->GetMin());
   value = std::min(value, m_speed_slider->GetMax());
   m_speed_slider->SetValue(value);
+  UpdateSpeedLabel();
 }
 
 void VdrControl::UpdateTimeLabel() {
@@ -388,7 +439,7 @@ void VdrControl::OnLoadButton(wxCommandEvent& event) {
   LoadFile(file);
 }
 
-void VdrControl::OnProgressSliderUpdated(wxScrollWinEvent& event) {
+void VdrControl::OnProgressSliderUpdated() {
   if (!m_is_dragging) {
     m_is_dragging = true;
     m_was_playing_before_drag = m_record_play_mgr->IsPlaying();
@@ -408,10 +459,10 @@ void VdrControl::OnProgressSliderUpdated(wxScrollWinEvent& event) {
         m_record_play_mgr->GetFirstTimestamp() + current_span);
     UpdateTimeLabel();
   }
-  event.Skip();
 }
 
-void VdrControl::OnProgressSliderEndDrag(wxScrollEvent& event) {
+void VdrControl::OnProgressSliderEndDrag() {
+  if (!m_is_dragging) return;  // Released without moving
   double fraction = m_progress_slider->GetValue() / 1000.0;
   m_record_play_mgr->SeekToFraction(fraction);
   // Reset the end-of-file state when user drags the slider, the button should
@@ -422,14 +473,13 @@ void VdrControl::OnProgressSliderEndDrag(wxScrollEvent& event) {
   }
   m_is_dragging = false;
   UpdateControls();
-  event.Skip();
 }
 
 void VdrControl::UpdateControls() {
   bool has_file = !m_record_play_mgr->GetInputFile().IsEmpty();
   bool is_recording = m_record_play_mgr->IsRecording();
   bool is_playing = m_record_play_mgr->IsPlaying();
-  bool is_at_end = m_record_play_mgr->IsAtFileEnd();
+  bool is_at_end = has_file && m_record_play_mgr->IsAtFileEnd();
 
   // Update the play/pause/stop button appearance
   if (is_at_end) {
@@ -465,7 +515,12 @@ void VdrControl::UpdateControls() {
     m_time_label->SetLabel(_("Date and Time: ") + "--");
   }
 
-  if (!is_playing && is_at_end) UpdatePlaybackStatus(_("Stopped"));
+  if (!is_playing && is_at_end)
+    UpdatePlaybackStatus(_("Stopped"));
+  else if (is_playing)
+    UpdatePlaybackStatus(_("Playing"));
+  else if (m_playback_status_lbl->GetLabel() == _("Playing"))
+    UpdatePlaybackStatus(_("Paused"));
   Layout();
   if (m_body != this) m_body->Layout();
 }
@@ -532,7 +587,8 @@ void VdrControl::OnSettingsButton(wxCommandEvent& event) {
   event.Skip();
 }
 
-void VdrControl::OnSpeedSliderUpdated(wxCommandEvent& event) {
+void VdrControl::OnSpeedSliderUpdated() {
+  UpdateSpeedLabel();
   if (m_record_play_mgr->IsPlaying()) {
     m_record_play_mgr->AdjustPlaybackBaseTime();
   }
