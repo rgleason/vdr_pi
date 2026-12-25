@@ -285,6 +285,7 @@ void VdrControl::CreateControls() {
 
   m_body->SetSizer(main_sizer);
   if (kOwnTitleRow) AddTitleRow();
+  SetTouchScrollBars(this);
 
   // Initial state
   ApplySizes();

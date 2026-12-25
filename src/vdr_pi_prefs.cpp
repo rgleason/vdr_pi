@@ -62,6 +62,7 @@ VdrPrefsDialog::VdrPrefsDialog(
 
   CreateControls();
   if (kOwnTitleRow) SetTouchSizes(this, GetRowHeight(this));
+  SetTouchScrollBars(this);
 
   wxSize available = wxGetClientDisplayRect().GetSize();
 #ifndef __WXQT__
@@ -210,7 +211,9 @@ wxScrolledWindow* VdrPrefsDialog::CreateRecordingTab(wxWindow* parent) {
   protocol_sizer->Add(m_signalKCheck, 0, wxALL, kBorder);
 #endif
 
-  main_sizer->Add(protocol_sizer, 0, wxEXPAND | wxALL, kBorder);
+  // On Android, these two boxes are placed side by side.
+  auto* top_sizer = new wxBoxSizer(kPairLayout);
+  top_sizer->Add(protocol_sizer, 0, wxEXPAND | wxALL, kBorder);
 
   // Add format choice
   auto* format_box = new wxStaticBox(panel, wxID_ANY, _("Recording Format"));
@@ -224,7 +227,8 @@ wxScrolledWindow* VdrPrefsDialog::CreateRecordingTab(wxWindow* parent) {
   format_sizer->Add(m_nmea_radio, 0, wxALL, kBorder);
   format_sizer->Add(m_csv_radio, 0, wxALL, kBorder);
 
-  main_sizer->Add(format_sizer, 0, wxEXPAND | wxALL, kBorder);
+  top_sizer->Add(format_sizer, kOwnTitleRow ? 1 : 0, wxEXPAND | wxALL, kBorder);
+  main_sizer->Add(top_sizer, 0, wxEXPAND);
 
   // Add recording directory controls
   auto* dir_box = new wxStaticBox(panel, wxID_ANY, _("Recording Directory"));

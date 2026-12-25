@@ -60,6 +60,9 @@ int GetRowHeight(const wxWindow* window);
 /** On Android, make the knob of a slider large enough for a finger. */
 void SetTouchSlider(wxSlider* slider, int icon_size);
 
+/** On Android, make all scroll bars in window wide enough for a finger. */
+void SetTouchScrollBars(wxWindow* window);
+
 /** Limit rect so that it's not larger than, and stays within the display. */
 wxRect FitInDisplay(const wxRect& rect, const wxSize& display);
 

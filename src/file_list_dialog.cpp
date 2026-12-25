@@ -58,12 +58,10 @@ FileListDialog::FileListDialog(wxWindow* parent,
   if (!m_files.empty()) m_list->SetSelection(0);
   m_list->SetMinSize(wxSize(8 * size, 5 * size));
 #ifdef __ANDROID__
-  // Rows and a scroll bar which can be used with a finger.
+  // Rows which can be hit by a finger.
   if (auto* view = qobject_cast<QAbstractItemView*>(m_list->GetHandle())) {
-    view->setStyleSheet(QString("QListView::item { height: %1px; } "
-                                "QScrollBar:vertical { width: %2px; }")
-                            .arg(size * 7 / 10)
-                            .arg(size * 6 / 10));
+    view->setStyleSheet(
+        QString("QListView::item { height: %1px; }").arg(size * 7 / 10));
     view->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
   }
 #endif
@@ -97,6 +95,7 @@ FileListDialog::FileListDialog(wxWindow* parent,
   sizer->Add(buttons, 0, wxEXPAND);
 
   SetSizer(sizer);
+  SetTouchScrollBars(this);
   sizer->Fit(this);
   const wxSize display = wxGetDisplaySize();
   SetSize(

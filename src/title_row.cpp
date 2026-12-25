@@ -85,6 +85,26 @@ void SetTouchSlider(wxSlider* slider, int icon_size) {
 #endif
 }
 
+void SetTouchScrollBars(wxWindow* window) {
+#ifdef __ANDROID__
+  const int width = GetIconSize(window) * 6 / 10;
+  QWidget* widget = window->GetHandle();
+  widget->setStyleSheet(
+      widget->styleSheet() +
+      QString(" QScrollBar:vertical { background: #e6e6e6; width: %1px; } "
+              "QScrollBar:horizontal { background: #e6e6e6; height: %1px; } "
+              "QScrollBar::handle { background: #7cb0e9; "
+              "border: 1px solid #5c5c5c; border-radius: %2px; } "
+              "QScrollBar::handle:vertical { min-height: %3px; } "
+              "QScrollBar::handle:horizontal { min-width: %3px; } "
+              "QScrollBar::add-line, QScrollBar::sub-line "
+              "{ width: 0px; height: 0px; }")
+          .arg(width)
+          .arg(width / 4)
+          .arg(2 * width));
+#endif
+}
+
 wxRect FitInDisplay(const wxRect& rect, const wxSize& display) {
   wxRect r(rect);
   r.width = std::min(r.width, display.x);
