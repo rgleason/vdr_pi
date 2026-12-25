@@ -294,6 +294,14 @@ public:
       EXPECT_TRUE(ValidateTimestamp(timestamp))
           << "Invalid timestamp format: " << timestamp;
 
+      // The recorded time should be the actual time, whatever time zone.
+      wxDateTime recorded;
+      ASSERT_TRUE(TimestampParser::ParseIso8601Timestamp(timestamp, &recorded));
+      EXPECT_LT(std::abs(static_cast<long>(recorded.GetTicks() -
+                                           wxDateTime::Now().GetTicks())),
+                60)
+          << "Recorded: " << timestamp;
+
       lineCount++;
     }
 
