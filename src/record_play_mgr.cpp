@@ -146,13 +146,6 @@ void RecordPlayMgr::DeInit() {
   m_signalk_listeners.clear();
 }
 
-// Format timestamp: YYYY-MM-DDTHH:MM:SS.mmmZ
-// The format combines ISO format with milliseconds in UTC.
-// ts is assumed to be in UTC already.
-wxString FormatIsoDateTime(const wxDateTime& ts) {
-  return ts.Format("%Y-%m-%dT%H:%M:%S.%lZ");
-}
-
 RecordPlayMgr::RecordPlayMgr(opencpn_plugin* parent, VdrControlGui* control_gui)
     : m_dm_replay_mgr(std::make_unique<DataMonitorReplayMgr>()),
       m_parent(parent),
@@ -848,8 +841,8 @@ void RecordPlayMgr::SetColorScheme(PI_ColorScheme cs) {
 }
 
 wxString RecordPlayMgr::GenerateFilename() const {
-  wxDateTime now = wxDateTime::Now().ToUTC();
-  wxString timestamp = now.Format("%Y%m%dT%H%M%SZ");
+  wxString timestamp =
+      wxDateTime::Now().Format("%Y%m%dT%H%M%SZ", wxDateTime::UTC);
   wxString extension = (m_data_format == VdrDataFormat::kCsv) ? ".csv" : ".txt";
   return "vdr_" + timestamp + extension;
 }

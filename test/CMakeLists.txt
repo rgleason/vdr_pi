@@ -20,6 +20,15 @@ find_package(wxWidgets COMPONENTS core base net aui REQUIRED)
 
 add_test(NAME vdr_tests COMMAND vdr_tests)
 
+# Timestamp errors are often invisible when running in UTC.
+foreach (_tz UTC0 EST5EDT CET-1CEST IST-5:30)
+  string(REGEX REPLACE "[^A-Z0-9]" "_" _tz_name ${_tz})
+  add_test(NAME vdr_tests_${_tz_name}
+    COMMAND vdr_tests --gtest_filter=*Time*:*Csv*:*CSV*
+  )
+  set_tests_properties(vdr_tests_${_tz_name} PROPERTIES ENVIRONMENT "TZ=${_tz}")
+endforeach ()
+
 set(SRC
     time_tests.cpp
     plugin_tests.cpp

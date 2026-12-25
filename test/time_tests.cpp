@@ -62,15 +62,15 @@ TEST_F(VDRTimeTest, RMCSentenceParsing) {
   EXPECT_TRUE(parser.ParseTimestamp(
       "$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A",
       timestamp, precision));
-  EXPECT_EQ(timestamp.GetYear(), 1994);
-  EXPECT_EQ(timestamp.GetMonth(), wxDateTime::Mar);
-  EXPECT_EQ(timestamp.GetDay(), 23);
+  EXPECT_EQ(timestamp.GetYear(wxDateTime::UTC), 1994);
+  EXPECT_EQ(timestamp.GetMonth(wxDateTime::UTC), wxDateTime::Mar);
+  EXPECT_EQ(timestamp.GetDay(wxDateTime::UTC), 23);
 
   // Test a valid 2015 date
   EXPECT_TRUE(parser.ParseTimestamp(
       "$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230315,003.1,W*6A",
       timestamp, precision));
-  EXPECT_EQ(timestamp.GetYear(), 2015);
+  EXPECT_EQ(timestamp.GetYear(wxDateTime::UTC), 2015);
 
   // Test a date with invalid month 0.
   EXPECT_FALSE(parser.ParseTimestamp(
@@ -101,31 +101,31 @@ TEST_F(VDRTimeTest, RMCSentenceParsing) {
   EXPECT_TRUE(parser.ParseTimestamp(
       "$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230369,003.1,W*6A",
       timestamp, precision));
-  EXPECT_EQ(timestamp.GetYear(), 2069);
+  EXPECT_EQ(timestamp.GetYear(wxDateTime::UTC), 2069);
 
   EXPECT_TRUE(parser.ParseTimestamp(
       "$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230370,003.1,W*6A",
       timestamp, precision));
-  EXPECT_EQ(timestamp.GetYear(), 1970);
-  EXPECT_EQ(timestamp.GetMonth(), wxDateTime::Mar);
-  EXPECT_EQ(timestamp.GetDay(), 23);
-  EXPECT_EQ(timestamp.GetHour(), 12);
-  EXPECT_EQ(timestamp.GetMinute(), 35);
-  EXPECT_EQ(timestamp.GetSecond(), 19);
-  EXPECT_EQ(timestamp.GetMillisecond(), 0);
+  EXPECT_EQ(timestamp.GetYear(wxDateTime::UTC), 1970);
+  EXPECT_EQ(timestamp.GetMonth(wxDateTime::UTC), wxDateTime::Mar);
+  EXPECT_EQ(timestamp.GetDay(wxDateTime::UTC), 23);
+  EXPECT_EQ(timestamp.GetHour(wxDateTime::UTC), 12);
+  EXPECT_EQ(timestamp.GetMinute(wxDateTime::UTC), 35);
+  EXPECT_EQ(timestamp.GetSecond(wxDateTime::UTC), 19);
+  EXPECT_EQ(timestamp.GetMillisecond(wxDateTime::UTC), 0);
   EXPECT_EQ(precision, 0);
 
   EXPECT_TRUE(
       parser.ParseTimestamp("$GPRMC,123519.234,A,4807.038,N,01131.000,E,022.4,"
                             "084.4,230370,003.1,W*6A",
                             timestamp, precision));
-  EXPECT_EQ(timestamp.GetYear(), 1970);
-  EXPECT_EQ(timestamp.GetMonth(), wxDateTime::Mar);
-  EXPECT_EQ(timestamp.GetDay(), 23);
-  EXPECT_EQ(timestamp.GetHour(), 12);
-  EXPECT_EQ(timestamp.GetMinute(), 35);
-  EXPECT_EQ(timestamp.GetSecond(), 19);
-  EXPECT_EQ(timestamp.GetMillisecond(), 234);
+  EXPECT_EQ(timestamp.GetYear(wxDateTime::UTC), 1970);
+  EXPECT_EQ(timestamp.GetMonth(wxDateTime::UTC), wxDateTime::Mar);
+  EXPECT_EQ(timestamp.GetDay(wxDateTime::UTC), 23);
+  EXPECT_EQ(timestamp.GetHour(wxDateTime::UTC), 12);
+  EXPECT_EQ(timestamp.GetMinute(wxDateTime::UTC), 35);
+  EXPECT_EQ(timestamp.GetSecond(wxDateTime::UTC), 19);
+  EXPECT_EQ(timestamp.GetMillisecond(wxDateTime::UTC), 234);
   EXPECT_EQ(precision, 3);
 }
 
@@ -152,12 +152,12 @@ TEST_F(VDRTimeTest, ZDAParsing) {
   // Test ZDA with full date/time
   EXPECT_TRUE(parser.ParseTimestamp("$GPZDA,123519,23,03,1994,00,00*6A",
                                     timestamp, precision));
-  EXPECT_EQ(timestamp.GetHour(), 12);
-  EXPECT_EQ(timestamp.GetMinute(), 35);
-  EXPECT_EQ(timestamp.GetSecond(), 19);
-  EXPECT_EQ(timestamp.GetDay(), 23);
-  EXPECT_EQ(timestamp.GetMonth(), wxDateTime::Mar);
-  EXPECT_EQ(timestamp.GetYear(), 1994);
+  EXPECT_EQ(timestamp.GetHour(wxDateTime::UTC), 12);
+  EXPECT_EQ(timestamp.GetMinute(wxDateTime::UTC), 35);
+  EXPECT_EQ(timestamp.GetSecond(wxDateTime::UTC), 19);
+  EXPECT_EQ(timestamp.GetDay(wxDateTime::UTC), 23);
+  EXPECT_EQ(timestamp.GetMonth(wxDateTime::UTC), wxDateTime::Mar);
+  EXPECT_EQ(timestamp.GetYear(wxDateTime::UTC), 1994);
 
   // Test ZDA with missing fields
   EXPECT_FALSE(
@@ -178,19 +178,19 @@ TEST_F(VDRTimeTest, GxxParsing) {
   EXPECT_TRUE(parser.ParseTimestamp(
       "$GPGGA,123520,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47",
       timestamp, precision));
-  EXPECT_EQ(timestamp.GetHour(), 12);
-  EXPECT_EQ(timestamp.GetMinute(), 35);
-  EXPECT_EQ(timestamp.GetSecond(), 20);
-  EXPECT_EQ(timestamp.GetDay(), 23);
-  EXPECT_EQ(timestamp.GetMonth(), wxDateTime::Mar);
-  EXPECT_EQ(timestamp.GetYear(), 1994);
+  EXPECT_EQ(timestamp.GetHour(wxDateTime::UTC), 12);
+  EXPECT_EQ(timestamp.GetMinute(wxDateTime::UTC), 35);
+  EXPECT_EQ(timestamp.GetSecond(wxDateTime::UTC), 20);
+  EXPECT_EQ(timestamp.GetDay(wxDateTime::UTC), 23);
+  EXPECT_EQ(timestamp.GetMonth(wxDateTime::UTC), wxDateTime::Mar);
+  EXPECT_EQ(timestamp.GetYear(wxDateTime::UTC), 1994);
 
   // Test GLL (time in field 5)
   EXPECT_TRUE(parser.ParseTimestamp("$GPGLL,4916.45,N,12311.12,W,123521,A*31",
                                     timestamp, precision));
-  EXPECT_EQ(timestamp.GetHour(), 12);
-  EXPECT_EQ(timestamp.GetMinute(), 35);
-  EXPECT_EQ(timestamp.GetSecond(), 21);
+  EXPECT_EQ(timestamp.GetHour(wxDateTime::UTC), 12);
+  EXPECT_EQ(timestamp.GetMinute(wxDateTime::UTC), 35);
+  EXPECT_EQ(timestamp.GetSecond(wxDateTime::UTC), 21);
 
   // Without cached date, GGA should fail
   parser.Reset();  // Clear cached date
@@ -227,13 +227,13 @@ TEST_F(VDRTimeTest, ParseSecondaryTime) {
       parser.ParseTimestamp("$GPRMC,123519.789,A,4807.038,N,01131.000,E,022.4,"
                             "084.4,230394,003.1,W*6A7",
                             timestamp, precision));
-  EXPECT_EQ(timestamp.GetHour(), 12);
-  EXPECT_EQ(timestamp.GetMinute(), 35);
-  EXPECT_EQ(timestamp.GetSecond(), 19);
-  EXPECT_EQ(timestamp.GetMillisecond(), 789);
-  EXPECT_EQ(timestamp.GetDay(), 23);
-  EXPECT_EQ(timestamp.GetMonth(), wxDateTime::Mar);
-  EXPECT_EQ(timestamp.GetYear(), 1994);
+  EXPECT_EQ(timestamp.GetHour(wxDateTime::UTC), 12);
+  EXPECT_EQ(timestamp.GetMinute(wxDateTime::UTC), 35);
+  EXPECT_EQ(timestamp.GetSecond(wxDateTime::UTC), 19);
+  EXPECT_EQ(timestamp.GetMillisecond(wxDateTime::UTC), 789);
+  EXPECT_EQ(timestamp.GetDay(wxDateTime::UTC), 23);
+  EXPECT_EQ(timestamp.GetMonth(wxDateTime::UTC), wxDateTime::Mar);
+  EXPECT_EQ(timestamp.GetYear(wxDateTime::UTC), 1994);
   EXPECT_EQ(precision, 3);
 }
 
@@ -259,26 +259,26 @@ TEST_F(VDRTimeTest, GxxParsingDateScenarios) {
   EXPECT_TRUE(parser.ParseTimestamp(
       "$GPGGA,123520,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47",
       timestamp, precision));
-  EXPECT_EQ(timestamp.GetHour(), 12);
-  EXPECT_EQ(timestamp.GetMinute(), 35);
-  EXPECT_EQ(timestamp.GetSecond(), 20);
-  EXPECT_EQ(timestamp.GetDay(), 23);
-  EXPECT_EQ(timestamp.GetMonth(), wxDateTime::Mar);
-  EXPECT_EQ(timestamp.GetYear(), 1994);
+  EXPECT_EQ(timestamp.GetHour(wxDateTime::UTC), 12);
+  EXPECT_EQ(timestamp.GetMinute(wxDateTime::UTC), 35);
+  EXPECT_EQ(timestamp.GetSecond(wxDateTime::UTC), 20);
+  EXPECT_EQ(timestamp.GetDay(wxDateTime::UTC), 23);
+  EXPECT_EQ(timestamp.GetMonth(wxDateTime::UTC), wxDateTime::Mar);
+  EXPECT_EQ(timestamp.GetYear(wxDateTime::UTC), 1994);
 
   // Test GBS after ZDA
   EXPECT_TRUE(parser.ParseTimestamp("$GPGBS,123521,3.0,2.9,5.3,11,,,*6B",
                                     timestamp, precision));
-  EXPECT_EQ(timestamp.GetHour(), 12);
-  EXPECT_EQ(timestamp.GetMinute(), 35);
-  EXPECT_EQ(timestamp.GetSecond(), 21);
+  EXPECT_EQ(timestamp.GetHour(wxDateTime::UTC), 12);
+  EXPECT_EQ(timestamp.GetMinute(wxDateTime::UTC), 35);
+  EXPECT_EQ(timestamp.GetSecond(wxDateTime::UTC), 21);
 
   // Test GLL after ZDA
   EXPECT_TRUE(parser.ParseTimestamp("$GPGLL,4916.45,N,12311.12,W,123522,A*31",
                                     timestamp, precision));
-  EXPECT_EQ(timestamp.GetHour(), 12);
-  EXPECT_EQ(timestamp.GetMinute(), 35);
-  EXPECT_EQ(timestamp.GetSecond(), 22);
+  EXPECT_EQ(timestamp.GetHour(wxDateTime::UTC), 12);
+  EXPECT_EQ(timestamp.GetMinute(wxDateTime::UTC), 35);
+  EXPECT_EQ(timestamp.GetSecond(wxDateTime::UTC), 22);
 }
 
 /** Test CSV line parsing. */
@@ -292,26 +292,26 @@ TEST_F(VDRTimeTest, CSVParsingISO8601) {
       &timestamp);
   EXPECT_TRUE(success);
   EXPECT_EQ(nmea, msg);
-  EXPECT_EQ(timestamp.GetYear(), 2024);
-  EXPECT_EQ(timestamp.GetMonth(), wxDateTime::Jan);
-  EXPECT_EQ(timestamp.GetDay(), 30);
-  EXPECT_EQ(timestamp.GetHour(), 12);
-  EXPECT_EQ(timestamp.GetMinute(), 34);
-  EXPECT_EQ(timestamp.GetSecond(), 56);
-  EXPECT_EQ(timestamp.GetMillisecond(), 123);
+  EXPECT_EQ(timestamp.GetYear(wxDateTime::UTC), 2024);
+  EXPECT_EQ(timestamp.GetMonth(wxDateTime::UTC), wxDateTime::Jan);
+  EXPECT_EQ(timestamp.GetDay(wxDateTime::UTC), 30);
+  EXPECT_EQ(timestamp.GetHour(wxDateTime::UTC), 12);
+  EXPECT_EQ(timestamp.GetMinute(wxDateTime::UTC), 34);
+  EXPECT_EQ(timestamp.GetSecond(wxDateTime::UTC), 56);
+  EXPECT_EQ(timestamp.GetMillisecond(wxDateTime::UTC), 123);
 
   success = parser.ParseCsvLineTimestamp(
       wxString::Format("2024-01-30T12:34:56Z,\"%s\"", msg), 0, 1, &nmea,
       &timestamp);
   EXPECT_TRUE(success);
   EXPECT_EQ(nmea, msg);
-  EXPECT_EQ(timestamp.GetYear(), 2024);
-  EXPECT_EQ(timestamp.GetMonth(), wxDateTime::Jan);
-  EXPECT_EQ(timestamp.GetDay(), 30);
-  EXPECT_EQ(timestamp.GetHour(), 12);
-  EXPECT_EQ(timestamp.GetMinute(), 34);
-  EXPECT_EQ(timestamp.GetSecond(), 56);
-  EXPECT_EQ(timestamp.GetMillisecond(), 0);
+  EXPECT_EQ(timestamp.GetYear(wxDateTime::UTC), 2024);
+  EXPECT_EQ(timestamp.GetMonth(wxDateTime::UTC), wxDateTime::Jan);
+  EXPECT_EQ(timestamp.GetDay(wxDateTime::UTC), 30);
+  EXPECT_EQ(timestamp.GetHour(wxDateTime::UTC), 12);
+  EXPECT_EQ(timestamp.GetMinute(wxDateTime::UTC), 34);
+  EXPECT_EQ(timestamp.GetSecond(wxDateTime::UTC), 56);
+  EXPECT_EQ(timestamp.GetMillisecond(wxDateTime::UTC), 0);
 }
 
 TEST(TimestampParserTests, ParseISO8601) {
@@ -321,27 +321,28 @@ TEST(TimestampParserTests, ParseISO8601) {
     // Without milliseconds
     wxString timeStr = wxString::Format("2024-02-03T%02d:22:11Z", i);
     EXPECT_TRUE(parser.ParseIso8601Timestamp(timeStr, &dt));
-    EXPECT_EQ(dt.GetYear(), 2024);
-    EXPECT_EQ(dt.GetMonth(), wxDateTime::Feb);
-    EXPECT_EQ(dt.GetDay(), 3);
-    EXPECT_EQ(dt.GetHour(), i);
-    EXPECT_EQ(dt.GetMinute(), 22);
-    EXPECT_EQ(dt.GetSecond(), 11);
-    EXPECT_EQ(dt.GetValue() / 1000,
-              1706916131 + 3600 * i);  // Seconds since epoch.
+    EXPECT_EQ(dt.GetYear(wxDateTime::UTC), 2024);
+    EXPECT_EQ(dt.GetMonth(wxDateTime::UTC), wxDateTime::Feb);
+    EXPECT_EQ(dt.GetDay(wxDateTime::UTC), 3);
+    EXPECT_EQ(dt.GetHour(wxDateTime::UTC), i);
+    EXPECT_EQ(dt.GetMinute(wxDateTime::UTC), 22);
+    EXPECT_EQ(dt.GetSecond(wxDateTime::UTC), 11);
+    EXPECT_EQ(dt.GetValue().GetValue() / 1000,
+              1706919731 + 3600 * i);  // Seconds since epoch.
   }
   {
     wxDateTime dt;
     // With milliseconds
     EXPECT_TRUE(parser.ParseIso8601Timestamp("2024-02-03T09:22:11.123Z", &dt));
-    EXPECT_EQ(dt.GetYear(), 2024);
-    EXPECT_EQ(dt.GetMonth(), wxDateTime::Feb);
-    EXPECT_EQ(dt.GetDay(), 3);
-    EXPECT_EQ(dt.GetHour(), 9);
-    EXPECT_EQ(dt.GetMinute(), 22);
-    EXPECT_EQ(dt.GetSecond(), 11);
-    EXPECT_EQ(dt.GetMillisecond(), 123);
-    EXPECT_EQ(dt.GetValue(), 1706948531123);  // Milliseconds since epoch.
+    EXPECT_EQ(dt.GetYear(wxDateTime::UTC), 2024);
+    EXPECT_EQ(dt.GetMonth(wxDateTime::UTC), wxDateTime::Feb);
+    EXPECT_EQ(dt.GetDay(wxDateTime::UTC), 3);
+    EXPECT_EQ(dt.GetHour(wxDateTime::UTC), 9);
+    EXPECT_EQ(dt.GetMinute(wxDateTime::UTC), 22);
+    EXPECT_EQ(dt.GetSecond(wxDateTime::UTC), 11);
+    EXPECT_EQ(dt.GetMillisecond(wxDateTime::UTC), 123);
+    EXPECT_EQ(dt.GetValue().GetValue(),
+              1706952131123);  // Milliseconds since epoch.
   }
   {
     wxDateTime dt;
@@ -350,9 +351,43 @@ TEST(TimestampParserTests, ParseISO8601) {
         parser.ParseIso8601Timestamp("2024-02-03", &dt));  // Missing time
     EXPECT_FALSE(
         parser.ParseIso8601Timestamp("2024-02-03T09:22:11", &dt));  // Missing Z
+    EXPECT_FALSE(
+        parser.ParseIso8601Timestamp("2023-02-29T09:22:11Z", &dt));  // Bad day
+    EXPECT_FALSE(parser.ParseIso8601Timestamp("", &dt));
     EXPECT_FALSE(parser.ParseIso8601Timestamp("2024-02-03T24:00:00Z",
                                               &dt));  // Invalid hour
     EXPECT_FALSE(parser.ParseIso8601Timestamp("2024-02-03T09:22:11.1234Z",
                                               &dt));  // Too many ms digits
   }
+}
+
+TEST(TimestampParserTests, ParseISO8601Offset) {
+  wxDateTime utc, local;
+  EXPECT_TRUE(
+      TimestampParser::ParseIso8601Timestamp("2024-02-03T09:22:11.123Z", &utc));
+  EXPECT_TRUE(TimestampParser::ParseIso8601Timestamp(
+      "2024-02-03T02:22:11.123-07:00", &local));
+  EXPECT_EQ(utc, local);
+}
+
+TEST(TimestampParserTests, FormatIsoDateTimeIsUtc) {
+  // Winter and summer, 2024-02-03 09:22:11 and 2024-07-03 09:22:11 UTC
+  EXPECT_EQ(FormatIsoDateTime(wxDateTime(static_cast<time_t>(1706952131))),
+            "2024-02-03T09:22:11.000Z");
+  EXPECT_EQ(FormatIsoDateTime(wxDateTime(static_cast<time_t>(1719998531))),
+            "2024-07-03T09:22:11.000Z");
+}
+
+TEST(TimestampParserTests, IsoRoundTrip) {
+  // Every half hour for a year i. e., including all daylight saving changes.
+  int errors = 0;
+  for (time_t t = 1704067200; t < 1704067200 + 366 * 86400; t += 1800) {
+    wxDateTime dt;
+    const wxString s = FormatIsoDateTime(wxDateTime(t));
+    if (!TimestampParser::ParseIso8601Timestamp(s, &dt) || dt.GetTicks() != t ||
+        FormatIsoDateTime(dt) != s) {
+      if (errors++ < 5) ADD_FAILURE() << s << " -> " << FormatIsoDateTime(dt);
+    }
+  }
+  EXPECT_EQ(errors, 0);
 }

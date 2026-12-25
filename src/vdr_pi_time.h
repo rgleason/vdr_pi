@@ -61,7 +61,18 @@ struct TimeSource {
 };
 
 /**
+ * Format timestamp as UTC: YYYY-MM-DDTHH:MM:SS.mmmZ
+ * @param ts Any point in time, as returned by for example wxDateTime::UNow().
+ *   Must not be converted using ToUTC(), this is done here.
+ */
+wxString FormatIsoDateTime(const wxDateTime& ts);
+
+/**
  * Parses NMEA 0183 timestamps from various sentence types.
+ *
+ * Parsed timestamps represents the actual point in time. Use the
+ * wxDateTime::UTC argument in methods like Format() and GetHour() to get the
+ * UTC values.
  */
 class TimestampParser {
 public:
@@ -77,16 +88,17 @@ public:
    * @param timestamp Output timestamp.
    * @param precision Output millisecond precision.
    * @return True if sentence contains a timestamp and that timestamp was
-   * successfully parsed. The time is returned in UTC.
+   * successfully parsed.
    */
   bool ParseTimestamp(const wxString& sentence, wxDateTime& timestamp,
                       int& precision);
 
   /**
-   * Parse a timestamp from an ISO 8601 formatted string in UTC format.
+   * Parse a timestamp from an ISO 8601 formatted string. The time zone is
+   * required, either Z for UTC or an offset like -07:00.
    *
    * @param time_str ISO 8601 timestamp string.
-   * @param timestamp Output timestamp in UTC.
+   * @param timestamp Output timestamp.
    * @return True if the timestamp was successfully parsed.
    */
   static bool ParseIso8601Timestamp(const wxString& time_str,

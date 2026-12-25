@@ -314,9 +314,9 @@ void VdrControl::SetSpeedMultiplier(int value) {
 
 void VdrControl::UpdateTimeLabel() {
   if (m_record_play_mgr->GetCurrentTimestamp().IsValid()) {
-    wxString time_str = m_record_play_mgr->GetCurrentTimestamp().ToUTC().Format(
-        "%Y-%m-%d %H:%M:%S UTC");
-    m_time_label->SetLabel("Date and Time: " + time_str);
+    wxString time_str = m_record_play_mgr->GetCurrentTimestamp().Format(
+        "%Y-%m-%d %H:%M:%S UTC", wxDateTime::UTC);
+    m_time_label->SetLabel(_("Date and Time: ") + time_str);
   } else {
     m_time_label->SetLabel(_("Date and Time: ") + "--");
   }
@@ -420,8 +420,8 @@ void VdrControl::UpdateControls() {
 
   // Update time display
   if (has_file && m_record_play_mgr->GetCurrentTimestamp().IsValid()) {
-    wxString time_str = m_record_play_mgr->GetCurrentTimestamp().ToUTC().Format(
-        "%Y-%m-%d %H:%M:%S UTC");
+    wxString time_str = m_record_play_mgr->GetCurrentTimestamp().Format(
+        "%Y-%m-%d %H:%M:%S UTC", wxDateTime::UTC);
     m_time_label->SetLabel(_("Date and Time: ") + time_str);
   } else {
     m_time_label->SetLabel(_("Date and Time: ") + "--");
