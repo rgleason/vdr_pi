@@ -22,11 +22,13 @@
 #include "title_row.h"
 
 #include <wx/bmpbuttn.h>
+#include <wx/checkbox.h>
 #include <wx/display.h>
 #include <wx/filename.h>
 #include <wx/image.h>
 #include <wx/log.h>
 #include <wx/math.h>
+#include <wx/radiobut.h>
 #include <wx/sizer.h>
 #include <wx/utils.h>
 
@@ -98,6 +100,35 @@ void BindTouchSlider(wxSlider* slider, std::function<void()> on_change,
 }
 
 #ifdef __ANDROID__
+/**
+ * Add rules to the style sheet of widget. Qt ignores all of a style sheet
+ * having both rules and declarations without a selector, so make these a rule.
+ */
+static void AddStyle(QWidget* widget, const QString& rules) {
+  QString style = widget->styleSheet();
+  if (!style.trimmed().isEmpty() && !style.contains('{')) {
+    style = QString(widget->metaObject()->className()) + " { " + style + " }";
+  }
+  widget->setStyleSheet(style + " " + rules);
+}
+
+/** Set style of all check boxes and radio buttons in window. */
+static void SetIndicatorStyle(wxWindow* window, const QString& style) {
+  for (wxWindow* child : window->GetChildren()) {
+    if (dynamic_cast<wxCheckBox*>(child) ||
+        dynamic_cast<wxRadioButton*>(child)) {
+      // Set it here rather than in the dialog, nothing can override this.
+      QWidget* widget = child->GetHandle();
+      const int old_height = widget->sizeHint().height();
+      widget->setStyleSheet(style);
+      wxLogMessage("VDR: \"%s\" height %d -> %d", child->GetLabel(), old_height,
+                   widget->sizeHint().height());
+    } else {
+      SetIndicatorStyle(child, style);
+    }
+  }
+}
+
 /** Render SVG as a PNG file, required by Qt style sheets. */
 static QString MakeStyleIcon(const wxString& svg_path, int size, bool enabled) {
   wxFileName name(svg_path);
@@ -138,14 +169,18 @@ void SetTouchIndicators(wxWindow* window) {
          add("QRadioButton", "unchecked", g_svg_radio_off, enabled);
   }
   if (!ok) style.clear();  // Use the default look, but still the large size.
-  QWidget* widget = window->GetHandle();
-  widget->setStyleSheet(widget->styleSheet() +
-                        QString(" QCheckBox, QRadioButton { spacing: %1px; } "
-                                "QCheckBox::indicator, QRadioButton::indicator "
-                                "{ width: %2px; height: %2px; } ")
-                            .arg(size / 4)
-                            .arg(size) +
-                        style);
+  const QString size_style =
+      QString(
+          "QCheckBox, QRadioButton { spacing: %1px; } "
+          "QCheckBox::indicator, QRadioButton::indicator "
+          "{ width: %2px; height: %2px; } ")
+          .arg(size / 4)
+          .arg(size);
+  wxLogMessage("VDR: indicator size %d, icons %s, dialog style \"%s\"", size,
+               ok ? "ok" : "missing",
+               wxString::FromUTF8(
+                   window->GetHandle()->styleSheet().toUtf8().constData()));
+  SetIndicatorStyle(window, size_style + style);
 #endif
 }
 
@@ -172,10 +207,9 @@ void SetTouchSlider(wxSlider* slider, int icon_size) {
 void SetTouchScrollBars(wxWindow* window) {
 #ifdef __ANDROID__
   const int width = GetIconSize(window) * 6 / 10;
-  QWidget* widget = window->GetHandle();
-  widget->setStyleSheet(
-      widget->styleSheet() +
-      QString(" QScrollBar:vertical { background: #e6e6e6; width: %1px; } "
+  AddStyle(
+      window->GetHandle(),
+      QString("QScrollBar:vertical { background: #e6e6e6; width: %1px; } "
               "QScrollBar:horizontal { background: #e6e6e6; height: %1px; } "
               "QScrollBar::handle { background: #7cb0e9; "
               "border: 1px solid #5c5c5c; border-radius: %2px; } "
